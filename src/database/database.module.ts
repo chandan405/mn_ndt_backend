@@ -1,0 +1,63 @@
+import { Module } from '@nestjs/common';
+import { MongooseModule } from '@nestjs/mongoose';
+import {
+  Client,
+  ClientSchema,
+  CompanyProfile,
+  CompanyProfileSchema,
+  GalleryItem,
+  GalleryItemSchema,
+  Industry,
+  IndustrySchema,
+  Location,
+  LocationSchema,
+  NdtService,
+  NdtServiceSchema,
+  Page,
+  PageSchema,
+  Permission,
+  PermissionSchema,
+  ProjectCategory,
+  ProjectCategorySchema,
+  Role,
+  RoleSchema,
+  SeoMetadata,
+  SeoMetadataSchema,
+  Service,
+  ServiceSchema,
+  TeamMember,
+  TeamMemberSchema,
+  TrainingBatch,
+  TrainingBatchSchema,
+  TrainingCourse,
+  TrainingCourseSchema,
+  User,
+  UserSchema,
+} from './schemas';
+import { SeederService } from './seeders/seeder.service';
+
+@Module({
+  imports: [
+    MongooseModule.forFeature([
+      { name: Permission.name, schema: PermissionSchema },
+      { name: Role.name, schema: RoleSchema },
+      { name: User.name, schema: UserSchema },
+      { name: CompanyProfile.name, schema: CompanyProfileSchema },
+      { name: GalleryItem.name, schema: GalleryItemSchema },
+      { name: Location.name, schema: LocationSchema },
+      { name: NdtService.name, schema: NdtServiceSchema },
+      { name: Service.name, schema: ServiceSchema },
+      { name: Industry.name, schema: IndustrySchema },
+      { name: TeamMember.name, schema: TeamMemberSchema },
+      { name: TrainingCourse.name, schema: TrainingCourseSchema },
+      { name: TrainingBatch.name, schema: TrainingBatchSchema },
+      { name: Client.name, schema: ClientSchema },
+      { name: ProjectCategory.name, schema: ProjectCategorySchema },
+      { name: Page.name, schema: PageSchema },
+      { name: SeoMetadata.name, schema: SeoMetadataSchema },
+    ]),
+  ],
+  providers: [SeederService],
+  exports: [SeederService],
+})
+export class DatabaseModule {}
