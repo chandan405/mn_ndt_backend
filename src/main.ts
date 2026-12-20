@@ -19,7 +19,10 @@ async function bootstrap(): Promise<void> {
   const port = configService.get<number>('app.port', 3000);
   const apiPrefix = configService.get<string>('app.apiPrefix', 'api');
   const apiVersion = configService.get<string>('app.apiVersion', '1');
-  const corsOrigins = configService.get<string[]>('app.corsOrigins', ['http://localhost:4200']);
+  const corsOrigins = configService.get<string[]>('app.corsOrigins', [
+    'https://mnndtfrontend.vercel.app',
+    'http://localhost:4200',
+  ]);
   const swaggerEnabled = configService.get<boolean>('app.swaggerEnabled', false);
 
   const expressApp = app.getHttpAdapter().getInstance() as express.Application;

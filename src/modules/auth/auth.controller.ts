@@ -90,7 +90,13 @@ export class AuthController {
       REFRESH_COOKIE_NAME
     ];
     await this.authService.logout(dto.refreshToken ?? cookieToken, user.userId);
-    res.clearCookie(REFRESH_COOKIE_NAME, { path: '/' });
+    const isProd = process.env.NODE_ENV === 'production';
+    res.clearCookie(REFRESH_COOKIE_NAME, {
+      path: '/',
+      httpOnly: true,
+      secure: isProd,
+      sameSite: isProd ? 'none' : 'lax',
+    });
     return buildSuccessResponse(null, 'Logged out successfully');
   }
 
@@ -133,10 +139,11 @@ export class AuthController {
   }
 
   private setRefreshCookie(res: Response, token: string): void {
+    const isProd = process.env.NODE_ENV === 'production';
     res.cookie(REFRESH_COOKIE_NAME, token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
+      secure: isProd,
+      sameSite: isProd ? 'none' : 'lax',
       path: '/',
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });

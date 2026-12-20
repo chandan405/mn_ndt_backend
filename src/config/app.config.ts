@@ -1,5 +1,27 @@
 import { registerAs } from '@nestjs/config';
 
+export const PRODUCTION_FRONTEND_URL = 'https://mnndtfrontend.vercel.app';
+export const DEFAULT_LOCAL_ORIGINS = ['http://localhost:4200', 'http://localhost:4000'];
+
+export function normalizeOrigin(origin: string): string {
+  return origin.trim().replace(/\/+$/, '');
+}
+
+export function parseCorsOrigins(rawOrigins?: string): string[] {
+  const configured = (rawOrigins ?? '')
+    .split(',')
+    .map(normalizeOrigin)
+    .filter(Boolean);
+
+  if (configured.length === 0) {
+    return process.env.NODE_ENV === 'production'
+      ? [PRODUCTION_FRONTEND_URL]
+      : [...DEFAULT_LOCAL_ORIGINS, PRODUCTION_FRONTEND_URL];
+  }
+
+  return Array.from(new Set([...configured, PRODUCTION_FRONTEND_URL]));
+}
+
 export interface AppConfig {
   nodeEnv: string;
   port: number;
@@ -18,10 +40,7 @@ export const appConfig = registerAs('app', (): AppConfig => ({
   appName: process.env.APP_NAME ?? 'Malla NDT API',
   apiPrefix: process.env.API_PREFIX ?? 'api',
   apiVersion: process.env.API_VERSION ?? '1',
-  corsOrigins: (process.env.CORS_ORIGINS ?? 'http://localhost:4200')
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean),
+  corsOrigins: parseCorsOrigins(process.env.CORS_ORIGINS),
   throttleTtlMs: Number(process.env.THROTTLE_TTL_MS ?? 60000),
   throttleLimit: Number(process.env.THROTTLE_LIMIT ?? 100),
   swaggerEnabled:

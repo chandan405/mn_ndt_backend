@@ -10,6 +10,8 @@ import {
   Min,
   validateSync,
 } from 'class-validator';
+import { parseCorsOrigins, PRODUCTION_FRONTEND_URL } from './app.config';
+import { resolveOrGenerateJwtSecret } from './security.config';
 
 export enum NodeEnvironment {
   Development = 'development',
@@ -42,7 +44,7 @@ export class EnvironmentVariables {
 
   @IsString()
   @IsOptional()
-  CORS_ORIGINS = 'http://localhost:4200';
+  CORS_ORIGINS = `http://localhost:4200,${PRODUCTION_FRONTEND_URL}`;
 
   @IsString()
   @IsNotEmpty()
@@ -105,26 +107,18 @@ export function validateEnv(config: Record<string, unknown>): EnvironmentVariabl
     throw new Error(`Environment validation failed: ${formatted}`);
   }
 
-  if (validatedConfig.NODE_ENV === NodeEnvironment.Production) {
-    const isWeakSecret = (val?: string): boolean =>
-      !val || val.length < 32 || val.startsWith('CHANGE_ME') || val.startsWith('dev-only');
+  validatedConfig.JWT_ACCESS_SECRET = resolveOrGenerateJwtSecret(
+    'JWT_ACCESS_SECRET',
+    validatedConfig.JWT_ACCESS_SECRET,
+  );
+  validatedConfig.JWT_REFRESH_SECRET = resolveOrGenerateJwtSecret(
+    'JWT_REFRESH_SECRET',
+    validatedConfig.JWT_REFRESH_SECRET,
+  );
 
-    if (isWeakSecret(validatedConfig.JWT_ACCESS_SECRET)) {
-      throw new Error(
-        'Environment validation failed: JWT_ACCESS_SECRET must be a strong 32+ character secret in production',
-      );
-    }
-    if (isWeakSecret(validatedConfig.JWT_REFRESH_SECRET)) {
-      throw new Error(
-        'Environment validation failed: JWT_REFRESH_SECRET must be a strong 32+ character secret in production',
-      );
-    }
-    if (!validatedConfig.CORS_ORIGINS?.trim()) {
-      throw new Error(
-        'Environment validation failed: CORS_ORIGINS must be explicitly configured in production',
-      );
-    }
-  }
+  const resolvedOrigins = parseCorsOrigins(validatedConfig.CORS_ORIGINS);
+  validatedConfig.CORS_ORIGINS = resolvedOrigins.join(',');
+  process.env.CORS_ORIGINS = validatedConfig.CORS_ORIGINS;
 
   return validatedConfig;
 }
