@@ -8,10 +8,7 @@ export function normalizeOrigin(origin: string): string {
 }
 
 export function parseCorsOrigins(rawOrigins?: string): string[] {
-  const configured = (rawOrigins ?? '')
-    .split(',')
-    .map(normalizeOrigin)
-    .filter(Boolean);
+  const configured = (rawOrigins ?? '').split(',').map(normalizeOrigin).filter(Boolean);
 
   if (configured.length === 0) {
     return process.env.NODE_ENV === 'production'

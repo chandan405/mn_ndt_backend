@@ -90,6 +90,22 @@ export class EnvironmentVariables {
   @IsBoolean()
   @Type(() => Boolean)
   REDIS_ENABLED?: boolean;
+
+  @IsOptional()
+  @IsString()
+  STORAGE_PROVIDER?: string;
+
+  @IsOptional()
+  @IsString()
+  CLOUDINARY_CLOUD_NAME?: string;
+
+  @IsOptional()
+  @IsString()
+  CLOUDINARY_API_KEY?: string;
+
+  @IsOptional()
+  @IsString()
+  CLOUDINARY_API_SECRET?: string;
 }
 
 export function validateEnv(config: Record<string, unknown>): EnvironmentVariables {

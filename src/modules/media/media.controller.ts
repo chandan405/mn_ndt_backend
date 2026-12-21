@@ -16,10 +16,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiOperation, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { IsEnum, IsOptional } from 'class-validator';
-import { mkdirSync, writeFileSync } from 'fs';
 import { Model, Types } from 'mongoose';
-import { extname, join } from 'path';
-import { v4 as uuidv4 } from 'uuid';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
 import { Public } from '../../common/decorators/public.decorator';
@@ -30,7 +27,6 @@ import {
   MediaAsset,
   MediaAssetDocument,
   MediaCategory,
-  StorageProvider,
 } from '../../database/schemas';
 import { StorageService } from '../../integrations/storage/storage.service';
 import { PresignUploadDto } from './dto/media.dto';
@@ -66,7 +62,7 @@ export class MediaService {
       originalName: dto.originalName,
       mimeType: dto.mimeType,
       sizeBytes: dto.sizeBytes,
-      storageProvider: StorageProvider.S3,
+      storageProvider: presigned.provider,
       bucketOrFolder: presigned.bucket,
       key: presigned.key,
       url: presigned.publicUrl,
@@ -81,10 +77,11 @@ export class MediaService {
       asset,
       uploadUrl: presigned.uploadUrl,
       expiresInSeconds: presigned.expiresInSeconds,
+      uploadParams: presigned.uploadParams,
     };
   }
 
-  async uploadLocalAsset(
+  async uploadDirectAsset(
     file: { originalname: string; mimetype: string; size: number; buffer: Buffer } | undefined,
     category: MediaCategory,
     altText?: string,
@@ -93,32 +90,32 @@ export class MediaService {
     if (!file) {
       throw new BadRequestException('File payload is required');
     }
-    this.storageService.validateFileMetadata(file.mimetype, file.size);
 
-    const folder = category.toLowerCase();
-    const uploadDir = join(process.cwd(), 'uploads', folder);
-    mkdirSync(uploadDir, { recursive: true });
+    const uploaded = await this.storageService.uploadFile(
+      category,
+      file.originalname,
+      file.mimetype,
+      file.size,
+      file.buffer,
+    );
 
-    const safeExt = extname(file.originalname).replace(/[^a-zA-Z0-9.]/g, '') || '.bin';
-    const fileName = `${uuidv4()}${safeExt}`;
-    writeFileSync(join(uploadDir, fileName), file.buffer);
-
-    const key = `${folder}/${fileName}`;
-    const url = `/uploads/${key}`;
+    const isPublicAsset = ![MediaCategory.TRAINING_DOC, MediaCategory.ENQUIRY_ATTACHMENT].includes(
+      category,
+    );
 
     return this.mediaModel.create({
-      fileName,
+      fileName: uploaded.fileName,
       originalName: file.originalname,
       mimeType: file.mimetype,
       sizeBytes: file.size,
-      storageProvider: StorageProvider.S3,
-      bucketOrFolder: 'local-uploads',
-      key,
-      url,
+      storageProvider: uploaded.provider,
+      bucketOrFolder: uploaded.bucketOrFolder,
+      key: uploaded.key,
+      url: uploaded.url,
       category,
       altText,
       uploadedBy: userId ? new Types.ObjectId(userId) : undefined,
-      isPublic: true,
+      isPublic: isPublicAsset,
       scanStatus: MalwareScanStatus.CLEAN,
     });
   }
@@ -137,7 +134,12 @@ export class MediaService {
   async getSignedDownload(id: string) {
     const asset = await this.mediaModel.findOne({ _id: id, isDeleted: false }).lean();
     if (!asset) throw new NotFoundException('Media asset not found');
-    const downloadUrl = await this.storageService.createPresignedDownload(asset.key);
+    const downloadUrl = await this.storageService.createPresignedDownload(
+      asset.key,
+      300,
+      asset.storageProvider,
+      asset.url,
+    );
     return { asset, downloadUrl };
   }
 
@@ -167,8 +169,10 @@ export class MediaController {
   @Post('admin/media/upload')
   @ApiBearerAuth('access-token')
   @RequirePermissions('media.manage')
-  @UseInterceptors(FileInterceptor('file'))
-  @ApiOperation({ summary: 'Direct file upload for local development / instant asset preview' })
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
+  @ApiOperation({
+    summary: 'Upload file to configured storage provider (Cloudinary, S3, or local fallback)',
+  })
   async uploadDirect(
     @UploadedFile()
     file: { originalname: string; mimetype: string; size: number; buffer: Buffer } | undefined,
@@ -176,7 +180,7 @@ export class MediaController {
     @Body('altText') altText?: string,
     @CurrentUser('userId') userId?: string,
   ) {
-    const data = await this.mediaService.uploadLocalAsset(file, category, altText, userId);
+    const data = await this.mediaService.uploadDirectAsset(file, category, altText, userId);
     return buildSuccessResponse(data, 'File uploaded successfully');
   }
 
