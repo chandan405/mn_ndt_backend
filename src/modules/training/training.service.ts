@@ -1,15 +1,20 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
+import * as bcrypt from 'bcryptjs';
 import { Model, Types } from 'mongoose';
+import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { buildPaginationMeta } from '../../common/utils/response.util';
 import { escapeRegex, toSlug } from '../../common/utils/slug.util';
 import {
+  Role,
+  RoleDocument,
   TrainingBatch,
   TrainingBatchDocument,
   TrainingBatchStatus,
@@ -20,18 +25,30 @@ import {
   TrainingRegistration,
   TrainingRegistrationDocument,
   TrainingRegistrationStatus,
+  User,
+  UserDocument,
+  UserStatus,
+  UserType,
 } from '../../database/schemas';
 import { EmailService } from '../../integrations/email/email.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { NotificationsService } from '../notifications/notifications.module';
+import { generateTrainingCertificatePdf } from './certificate-pdf.util';
 import {
+  AdminCreateTraineeDto,
   AdminCreateTrainingRegistrationDto,
   AdminUpdateTrainingRegistrationDto,
+  CompleteTrainingRegistrationDto,
   CreateTrainingBatchDto,
   CreateTrainingCourseDto,
   CreateTrainingRegistrationDto,
   ReviewTrainingRegistrationDto,
 } from './dto/training.dto';
+
+const ENROLLED_STATUSES = new Set<TrainingRegistrationStatus>([
+  TrainingRegistrationStatus.CONFIRMED,
+  TrainingRegistrationStatus.COMPLETED,
+]);
 
 @Injectable()
 export class TrainingService {
@@ -44,6 +61,10 @@ export class TrainingService {
     private readonly registrationModel: Model<TrainingRegistrationDocument>,
     @InjectModel(TrainingDocument.name)
     private readonly documentModel: Model<TrainingDocumentRecord>,
+    @InjectModel(User.name)
+    private readonly userModel: Model<UserDocument>,
+    @InjectModel(Role.name)
+    private readonly roleModel: Model<RoleDocument>,
     private readonly emailService: EmailService,
     private readonly notificationsService: NotificationsService,
     private readonly auditLogsService: AuditLogsService,
@@ -84,7 +105,7 @@ export class TrainingService {
       .lean();
   }
 
-  async registerCandidate(dto: CreateTrainingRegistrationDto) {
+  async registerCandidate(dto: CreateTrainingRegistrationDto, authenticatedUserId?: string) {
     if (!dto.disclaimerAccepted) {
       throw new BadRequestException({
         message: 'Candidate must acknowledge the training and examination terms',
@@ -124,11 +145,25 @@ export class TrainingService {
       });
     }
 
+    let linkedUserId: Types.ObjectId | undefined = authenticatedUserId
+      ? new Types.ObjectId(authenticatedUserId)
+      : undefined;
+    if (!linkedUserId) {
+      const traineeAccount = await this.userModel
+        .findOne({ email, userType: UserType.TRAINEE, isDeleted: false })
+        .select('_id')
+        .lean();
+      if (traineeAccount) {
+        linkedUserId = traineeAccount._id;
+      }
+    }
+
     const registrationNumber = await this.generateRegistrationNumber();
     const created = await this.registrationModel.create({
       registrationNumber,
       courseId: course._id,
       batchId: batch._id,
+      userId: linkedUserId,
       candidateName: dto.candidateName.trim(),
       email,
       phone: dto.phone.trim(),
@@ -350,7 +385,7 @@ export class TrainingService {
     }
 
     const targetStatus = dto.status ?? TrainingRegistrationStatus.SUBMITTED;
-    if (targetStatus === TrainingRegistrationStatus.CONFIRMED) {
+    if (ENROLLED_STATUSES.has(targetStatus)) {
       const updatedBatch = await this.batchModel.findOneAndUpdate(
         { _id: batch._id, $expr: { $lt: ['$enrolledCount', '$capacity'] } },
         { $inc: { enrolledCount: 1 } },
@@ -365,11 +400,19 @@ export class TrainingService {
       }
     }
 
+    const traineeAccount = await this.userModel
+      .findOne({ email, userType: UserType.TRAINEE, isDeleted: false })
+      .select('_id')
+      .lean();
     const registrationNumber = await this.generateRegistrationNumber();
+    const isCompleted = targetStatus === TrainingRegistrationStatus.COMPLETED;
+    const certificateNumber = isCompleted ? await this.generateCertificateNumber() : undefined;
+
     const created = await this.registrationModel.create({
       registrationNumber,
       courseId: course._id,
       batchId: batch._id,
+      userId: traineeAccount?._id,
       candidateName: dto.candidateName.trim(),
       email,
       phone: dto.phone.trim(),
@@ -386,7 +429,12 @@ export class TrainingService {
           ? new Types.ObjectId(userId)
           : undefined,
       reviewNotes: dto.reviewNotes?.trim(),
-      confirmedAt: targetStatus === TrainingRegistrationStatus.CONFIRMED ? new Date() : undefined,
+      confirmedAt: ENROLLED_STATUSES.has(targetStatus) ? new Date() : undefined,
+      completedAt: isCompleted ? new Date() : undefined,
+      certificateNumber,
+      certificateIssued: isCompleted,
+      certificateIssuedAt: isCompleted ? new Date() : undefined,
+      certificateIssuedBy: isCompleted ? new Types.ObjectId(userId) : undefined,
       disclaimerAccepted: true,
       statusHistory: [
         {
@@ -460,24 +508,24 @@ export class TrainingService {
     if (dto.state !== undefined) existing.state = dto.state.trim();
     if (dto.reviewNotes !== undefined) existing.reviewNotes = dto.reviewNotes.trim();
 
-    const wasConfirmed = prevStatus === TrainingRegistrationStatus.CONFIRMED;
-    const willBeConfirmed = nextStatus === TrainingRegistrationStatus.CONFIRMED;
+    const wasEnrolled = ENROLLED_STATUSES.has(prevStatus);
+    const willBeEnrolled = ENROLLED_STATUSES.has(nextStatus);
     const batchChanged = prevBatchId !== nextBatchId;
 
-    if (wasConfirmed && (!willBeConfirmed || batchChanged)) {
+    if (wasEnrolled && (!willBeEnrolled || batchChanged)) {
       await this.batchModel.updateOne(
         { _id: prevBatchId, enrolledCount: { $gt: 0 } },
         { $inc: { enrolledCount: -1 } },
       );
     }
-    if (willBeConfirmed && (!wasConfirmed || batchChanged)) {
+    if (willBeEnrolled && (!wasEnrolled || batchChanged)) {
       const targetBatch = await this.batchModel.findOneAndUpdate(
         { _id: nextBatchId, $expr: { $lt: ['$enrolledCount', '$capacity'] } },
         { $inc: { enrolledCount: 1 } },
         { new: true },
       );
       if (!targetBatch) {
-        if (wasConfirmed && batchChanged) {
+        if (wasEnrolled && batchChanged) {
           await this.batchModel.updateOne({ _id: prevBatchId }, { $inc: { enrolledCount: 1 } });
         }
         throw new ConflictException('Target training batch has reached maximum capacity');
@@ -491,8 +539,16 @@ export class TrainingService {
     if (dto.status !== undefined && dto.status !== prevStatus) {
       existing.status = dto.status;
       existing.reviewedBy = new Types.ObjectId(userId);
-      if (dto.status === TrainingRegistrationStatus.CONFIRMED && !existing.confirmedAt) {
+      if (ENROLLED_STATUSES.has(dto.status) && !existing.confirmedAt) {
         existing.confirmedAt = new Date();
+      }
+      if (dto.status === TrainingRegistrationStatus.COMPLETED && !existing.certificateIssued) {
+        existing.completedAt = existing.completedAt ?? new Date();
+        existing.certificateNumber =
+          existing.certificateNumber ?? (await this.generateCertificateNumber());
+        existing.certificateIssued = true;
+        existing.certificateIssuedAt = new Date();
+        existing.certificateIssuedBy = new Types.ObjectId(userId);
       }
       existing.statusHistory.push({
         status: dto.status,
@@ -570,8 +626,16 @@ export class TrainingService {
     registration.status = dto.status;
     registration.reviewedBy = new Types.ObjectId(userId);
     registration.reviewNotes = dto.reviewNotes;
-    if (dto.status === TrainingRegistrationStatus.CONFIRMED && !registration.confirmedAt) {
+    if (ENROLLED_STATUSES.has(dto.status) && !registration.confirmedAt) {
       registration.confirmedAt = new Date();
+    }
+    if (dto.status === TrainingRegistrationStatus.COMPLETED && !registration.certificateIssued) {
+      registration.completedAt = registration.completedAt ?? new Date();
+      registration.certificateNumber =
+        registration.certificateNumber ?? (await this.generateCertificateNumber());
+      registration.certificateIssued = true;
+      registration.certificateIssuedAt = new Date();
+      registration.certificateIssuedBy = new Types.ObjectId(userId);
     }
     registration.statusHistory.push({
       status: dto.status,
@@ -580,11 +644,10 @@ export class TrainingService {
       changedAt: new Date(),
     });
 
-    // Update batch enrolledCount atomically when confirming or un-confirming
-    if (
-      prevStatus !== TrainingRegistrationStatus.CONFIRMED &&
-      dto.status === TrainingRegistrationStatus.CONFIRMED
-    ) {
+    // Update batch enrolledCount atomically when entering or leaving enrolled states
+    const wasEnrolled = ENROLLED_STATUSES.has(prevStatus);
+    const willBeEnrolled = ENROLLED_STATUSES.has(dto.status);
+    if (!wasEnrolled && willBeEnrolled) {
       const batch = await this.batchModel.findOneAndUpdate(
         {
           _id: registration.batchId,
@@ -600,10 +663,7 @@ export class TrainingService {
         batch.status = TrainingBatchStatus.FULL;
         await batch.save();
       }
-    } else if (
-      prevStatus === TrainingRegistrationStatus.CONFIRMED &&
-      dto.status !== TrainingRegistrationStatus.CONFIRMED
-    ) {
+    } else if (wasEnrolled && !willBeEnrolled) {
       await this.batchModel.updateOne(
         { _id: registration.batchId, enrolledCount: { $gt: 0 } },
         { $inc: { enrolledCount: -1 } },
@@ -629,6 +689,437 @@ export class TrainingService {
     });
 
     return registration.toObject();
+  }
+
+  async completeRegistration(id: string, dto: CompleteTrainingRegistrationDto, userId: string) {
+    const registration = await this.registrationModel.findById(id);
+    if (!registration) throw new NotFoundException('Training registration not found');
+
+    if (
+      registration.status === TrainingRegistrationStatus.REJECTED ||
+      registration.status === TrainingRegistrationStatus.CANCELLED
+    ) {
+      throw new BadRequestException('Cannot complete a rejected or cancelled registration');
+    }
+
+    const prevStatus = registration.status;
+    const wasEnrolled = ENROLLED_STATUSES.has(prevStatus);
+    if (!wasEnrolled) {
+      const batch = await this.batchModel.findOneAndUpdate(
+        {
+          _id: registration.batchId,
+          $expr: { $lt: ['$enrolledCount', '$capacity'] },
+        },
+        { $inc: { enrolledCount: 1 } },
+        { new: true },
+      );
+      if (!batch) {
+        throw new ConflictException('Training batch has reached maximum capacity');
+      }
+      if (batch.enrolledCount >= batch.capacity) {
+        batch.status = TrainingBatchStatus.FULL;
+        await batch.save();
+      }
+    }
+
+    let certificateNumber = dto.certificateNumber?.trim().toUpperCase();
+    if (certificateNumber) {
+      const dup = await this.registrationModel.findOne({
+        certificateNumber,
+        _id: { $ne: registration._id },
+      });
+      if (dup) {
+        throw new ConflictException(`Certificate number ${certificateNumber} already exists`);
+      }
+    } else {
+      certificateNumber =
+        registration.certificateNumber ?? (await this.generateCertificateNumber());
+    }
+
+    const completedAt = dto.completedAt ? new Date(dto.completedAt) : new Date();
+    registration.status = TrainingRegistrationStatus.COMPLETED;
+    registration.reviewedBy = new Types.ObjectId(userId);
+    registration.confirmedAt = registration.confirmedAt ?? completedAt;
+    registration.completedAt = completedAt;
+    registration.certificateNumber = certificateNumber;
+    registration.certificateIssued = true;
+    registration.certificateIssuedAt = new Date();
+    registration.certificateIssuedBy = new Types.ObjectId(userId);
+    if (dto.certificateRemarks !== undefined) {
+      registration.certificateRemarks = dto.certificateRemarks.trim() || undefined;
+    }
+
+    registration.statusHistory.push({
+      status: TrainingRegistrationStatus.COMPLETED,
+      changedBy: new Types.ObjectId(userId),
+      notes: `Training completed & certificate ${certificateNumber} issued`,
+      changedAt: new Date(),
+    });
+
+    await registration.save();
+
+    await this.auditLogsService.record({
+      userId,
+      action: 'TRAINING_CERTIFICATE_ISSUED',
+      resource: 'training_registrations',
+      resourceId: id,
+      changes: { from: prevStatus, to: TrainingRegistrationStatus.COMPLETED, certificateNumber },
+    });
+
+    await this.emailService.sendEmail({
+      to: registration.email,
+      subject: `Malla NDT Training Certificate Ready — ${certificateNumber}`,
+      templateName: 'training-certificate-issued',
+      html: `<p>Dear ${registration.candidateName},</p><p>Congratulations on completing your training program (Registration <strong>${registration.registrationNumber}</strong>). Your certificate <strong>${certificateNumber}</strong> is now available to download from your Malla NDT Trainee Profile.</p>`,
+      metadata: {
+        registrationNumber: registration.registrationNumber,
+        certificateNumber,
+      },
+    });
+
+    return this.registrationModel
+      .findById(registration._id)
+      .populate('courseId', 'code title methodCode level durationDays')
+      .populate('batchId', 'batchCode startDate endDate locationName')
+      .populate('documentIds')
+      .lean();
+  }
+
+  async findMyRegistrations(user: AuthenticatedUser) {
+    if (String(user.userType) !== String(UserType.TRAINEE)) {
+      throw new ForbiddenException(
+        'Trainee profile registrations are restricted to trainee accounts',
+      );
+    }
+
+    const email = user.email.trim().toLowerCase();
+    const userObjectId = new Types.ObjectId(user.userId);
+    await this.registrationModel.updateMany(
+      { email, userId: { $exists: false } },
+      { $set: { userId: userObjectId } },
+    );
+
+    return this.registrationModel
+      .find({ $or: [{ userId: userObjectId }, { email }] })
+      .populate('courseId', 'code slug title methodCode level durationDays authorizationBasis')
+      .populate('batchId', 'batchCode startDate endDate locationName mode status')
+      .populate('documentIds')
+      .sort({ createdAt: -1 })
+      .lean();
+  }
+
+  async findAdminTrainees(query: PaginationQueryDto): Promise<{
+    items: Array<Record<string, unknown>>;
+    meta: ReturnType<typeof buildPaginationMeta>;
+  }> {
+    const filter: Record<string, unknown> = {
+      userType: UserType.TRAINEE,
+      isDeleted: false,
+    };
+    if (query.search) {
+      const regex = { $regex: escapeRegex(query.search), $options: 'i' };
+      filter['$or'] = [
+        { firstName: regex },
+        { lastName: regex },
+        { email: regex },
+        { phone: regex },
+        { companyOrOrganization: regex },
+      ];
+    }
+
+    const skip = (query.page - 1) * query.limit;
+    const [trainees, total] = await Promise.all([
+      this.userModel
+        .find(filter)
+        .select(
+          'firstName lastName email phone highestQualification companyOrOrganization ndtExperienceYears dateOfBirth address city state status lastLoginAt createdAt',
+        )
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(query.limit)
+        .lean(),
+      this.userModel.countDocuments(filter),
+    ]);
+
+    if (trainees.length === 0) {
+      return { items: [], meta: buildPaginationMeta(query.page, query.limit, total) };
+    }
+
+    const traineeIds = trainees.map((t) => t._id);
+    const traineeEmails = trainees.map((t) => t.email.toLowerCase());
+    const registrations = await this.registrationModel
+      .find({ $or: [{ userId: { $in: traineeIds } }, { email: { $in: traineeEmails } }] })
+      .populate('courseId', 'code title methodCode level durationDays')
+      .populate('batchId', 'batchCode startDate endDate locationName')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const items: Array<Record<string, unknown>> = trainees.map((trainee) => {
+      const traineeIdStr = trainee._id.toString();
+      const traineeEmail = trainee.email.toLowerCase();
+      const traineeRegs = registrations.filter(
+        (r) => r.userId?.toString() === traineeIdStr || r.email.toLowerCase() === traineeEmail,
+      );
+      const completedRegs = traineeRegs.filter(
+        (r) => r.status === TrainingRegistrationStatus.COMPLETED && r.certificateIssued,
+      );
+
+      return {
+        ...trainee,
+        totalRegistrations: traineeRegs.length,
+        completedCount: completedRegs.length,
+        registrations: traineeRegs,
+      };
+    });
+
+    return { items, meta: buildPaginationMeta(query.page, query.limit, total) };
+  }
+
+  async findAdminTraineeById(id: string): Promise<Record<string, unknown>> {
+    const trainee = await this.userModel
+      .findOne({ _id: id, userType: UserType.TRAINEE, isDeleted: false })
+      .select(
+        'firstName lastName email phone highestQualification companyOrOrganization ndtExperienceYears dateOfBirth address city state status lastLoginAt createdAt',
+      )
+      .lean();
+    if (!trainee) {
+      throw new NotFoundException('Trainee profile not found');
+    }
+
+    const registrations = await this.registrationModel
+      .find({ $or: [{ userId: trainee._id }, { email: trainee.email.toLowerCase() }] })
+      .populate('courseId', 'code title methodCode level durationDays authorizationBasis')
+      .populate('batchId', 'batchCode startDate endDate locationName mode')
+      .populate('documentIds')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    return { ...trainee, registrations };
+  }
+
+  async createAdminTrainee(
+    dto: AdminCreateTraineeDto,
+    actor: AuthenticatedUser,
+  ): Promise<Record<string, unknown>> {
+    const isAdminOrSuperAdmin =
+      actor.roles.includes('SUPER_ADMIN') || actor.roles.includes('ADMIN');
+    if (!isAdminOrSuperAdmin) {
+      throw new ForbiddenException('Only Admin or Super Admin can create trainee accounts');
+    }
+
+    const email = dto.email.trim().toLowerCase();
+    const existing = await this.userModel.findOne({ email, isDeleted: false }).lean();
+    if (existing) {
+      throw new ConflictException({
+        message: 'An account with this email already exists',
+        errorCode: 'USER_EMAIL_EXISTS',
+      });
+    }
+
+    const traineeRole = await this.roleModel.findOne({ code: 'TRAINEE', isActive: true }).lean();
+    const passwordHash = await bcrypt.hash(dto.password, 12);
+
+    const created = await this.userModel.create({
+      firstName: dto.firstName.trim(),
+      lastName: dto.lastName.trim(),
+      email,
+      phone: dto.phone.trim(),
+      passwordHash,
+      userType: UserType.TRAINEE,
+      status: UserStatus.ACTIVE,
+      roleIds: traineeRole ? [traineeRole._id] : [],
+      directPermissions: [],
+      highestQualification: dto.highestQualification?.trim(),
+      companyOrOrganization: dto.companyOrOrganization?.trim(),
+      ndtExperienceYears: dto.ndtExperienceYears ?? 0,
+      dateOfBirth: dto.dateOfBirth ? new Date(dto.dateOfBirth) : undefined,
+      address: dto.address?.trim(),
+      city: dto.city?.trim(),
+      state: dto.state?.trim(),
+    });
+
+    await this.registrationModel.updateMany(
+      { email, userId: { $exists: false } },
+      { $set: { userId: created._id } },
+    );
+
+    await this.auditLogsService.record({
+      userId: actor.userId,
+      userEmail: actor.email,
+      action: 'TRAINEE_CREATED_BY_ADMIN',
+      resource: 'users',
+      resourceId: created._id.toString(),
+      changes: { email, firstName: created.firstName, lastName: created.lastName },
+    });
+
+    return {
+      _id: created._id,
+      firstName: created.firstName,
+      lastName: created.lastName,
+      email: created.email,
+      phone: created.phone,
+      userType: created.userType,
+      status: created.status,
+      highestQualification: created.highestQualification,
+      companyOrOrganization: created.companyOrOrganization,
+      ndtExperienceYears: created.ndtExperienceYears,
+      dateOfBirth: created.dateOfBirth,
+      address: created.address,
+      city: created.city,
+      state: created.state,
+      createdAt: created.get('createdAt') as Date,
+    };
+  }
+
+  async generateCertificateForTrainee(
+    registrationId: string,
+    user: AuthenticatedUser,
+  ): Promise<{ buffer: Buffer; fileName: string }> {
+    const reg = await this.registrationModel
+      .findById(registrationId)
+      .populate('courseId')
+      .populate('batchId')
+      .lean();
+    if (!reg) {
+      throw new NotFoundException('Training registration not found');
+    }
+
+    const isOwner =
+      reg.userId?.toString() === user.userId ||
+      reg.email.toLowerCase() === user.email.toLowerCase();
+    if (!isOwner) {
+      throw new ForbiddenException('You can only download certificates belonging to your profile');
+    }
+
+    return this.renderRegistrationCertificate(reg);
+  }
+
+  async generateCertificateForAdmin(
+    registrationId: string,
+    user: AuthenticatedUser,
+  ): Promise<{ buffer: Buffer; fileName: string }> {
+    const isAdminOrSuperAdmin = user.roles.includes('SUPER_ADMIN') || user.roles.includes('ADMIN');
+    if (!isAdminOrSuperAdmin) {
+      throw new ForbiddenException(
+        'Certificate download access is restricted to Admin, Super Admin, and the certified trainee',
+      );
+    }
+
+    const reg = await this.registrationModel
+      .findById(registrationId)
+      .populate('courseId')
+      .populate('batchId')
+      .lean();
+    if (!reg) {
+      throw new NotFoundException('Training registration not found');
+    }
+
+    const pdf = await this.renderRegistrationCertificate(reg);
+
+    await this.auditLogsService.record({
+      userId: user.userId,
+      userEmail: user.email,
+      action: 'TRAINING_CERTIFICATE_DOWNLOADED',
+      resource: 'training_registrations',
+      resourceId: registrationId,
+      changes: { certificateNumber: reg.certificateNumber },
+    });
+
+    return pdf;
+  }
+
+  private async renderRegistrationCertificate(reg: {
+    status: TrainingRegistrationStatus;
+    certificateIssued?: boolean;
+    certificateNumber?: string;
+    registrationNumber: string;
+    candidateName: string;
+    companyOrOrganization?: string;
+    completedAt?: Date;
+    certificateIssuedAt?: Date;
+    courseId?:
+      | Types.ObjectId
+      | {
+          code?: string;
+          title?: string;
+          methodCode?: string;
+          level?: string;
+          authorizationBasis?: string;
+          durationDays?: number;
+          theoryHours?: number;
+          practicalHours?: number;
+        };
+    batchId?:
+      | Types.ObjectId
+      | {
+          batchCode?: string;
+          locationName?: string;
+          startDate?: Date;
+          endDate?: Date;
+        };
+  }): Promise<{ buffer: Buffer; fileName: string }> {
+    const { status, certificateIssued, certificateNumber } = reg;
+
+    if (
+      status !== TrainingRegistrationStatus.COMPLETED ||
+      !certificateIssued ||
+      !certificateNumber
+    ) {
+      throw new BadRequestException({
+        message: 'Certificate is available only after training is marked COMPLETED',
+        errorCode: 'TRAINING_NOT_COMPLETED',
+      });
+    }
+
+    const course =
+      reg.courseId && typeof reg.courseId === 'object' && 'title' in reg.courseId
+        ? reg.courseId
+        : {};
+    const batch =
+      reg.batchId && typeof reg.batchId === 'object' && 'batchCode' in reg.batchId
+        ? reg.batchId
+        : {};
+
+    const buffer = await generateTrainingCertificatePdf({
+      certificateNumber,
+      registrationNumber: reg.registrationNumber,
+      candidateName: reg.candidateName,
+      companyOrOrganization: reg.companyOrOrganization,
+      courseCode: course.code ?? 'NDT',
+      courseTitle: course.title ?? 'NDT Training Program',
+      methodCode: course.methodCode ?? 'NDT',
+      level: course.level ?? 'Level II',
+      authorizationBasis: course.authorizationBasis ?? 'ASNT SNT-TC-1A / Written Practice Guidance',
+      durationDays: course.durationDays ?? 10,
+      theoryHours: course.theoryHours,
+      practicalHours: course.practicalHours,
+      batchCode: batch.batchCode ?? 'BATCH',
+      locationName: batch.locationName ?? 'Malla NDT Training Center',
+      startDate: batch.startDate ? new Date(batch.startDate) : undefined,
+      endDate: batch.endDate ? new Date(batch.endDate) : undefined,
+      completedAt: reg.completedAt ? new Date(reg.completedAt) : new Date(),
+      issuedAt: reg.certificateIssuedAt ? new Date(reg.certificateIssuedAt) : new Date(),
+    });
+
+    const safeCert = certificateNumber.replace(/[^A-Za-z0-9-_]/g, '');
+    return {
+      buffer,
+      fileName: `Malla-NDT-Certificate-${safeCert}.pdf`,
+    };
+  }
+
+  private async generateCertificateNumber(): Promise<string> {
+    const year = new Date().getFullYear();
+    const prefix = `MNDT-CERT-${year}-`;
+    const latest = await this.registrationModel
+      .findOne({ certificateNumber: { $regex: `^${prefix}` } })
+      .sort({ certificateNumber: -1 })
+      .select('certificateNumber')
+      .lean();
+    const lastSeq = latest?.certificateNumber
+      ? Number.parseInt(latest.certificateNumber.replace(prefix, ''), 10) || 0
+      : 0;
+    return `${prefix}${String(lastSeq + 1).padStart(4, '0')}`;
   }
 
   private async generateRegistrationNumber(): Promise<string> {

@@ -16,13 +16,23 @@ import {
   RefreshTokenDocument,
   Role,
   RoleDocument,
+  TrainingRegistration,
+  TrainingRegistrationDocument,
   User,
   UserDocument,
   UserStatus,
+  UserType,
 } from '../../database/schemas';
 import { EmailService } from '../../integrations/email/email.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
-import { ChangePasswordDto, ForgotPasswordDto, LoginDto, ResetPasswordDto } from './dto/auth.dto';
+import {
+  ChangePasswordDto,
+  ForgotPasswordDto,
+  LoginDto,
+  ResetPasswordDto,
+  TraineeSignupDto,
+  UpdateTraineeProfileDto,
+} from './dto/auth.dto';
 
 export interface AuthTokensResponse {
   accessToken: string;
@@ -47,9 +57,89 @@ export class AuthService {
     @InjectModel(Role.name) private readonly roleModel: Model<RoleDocument>,
     @InjectModel(RefreshToken.name)
     private readonly refreshTokenModel: Model<RefreshTokenDocument>,
+    @InjectModel(TrainingRegistration.name)
+    private readonly trainingRegistrationModel: Model<TrainingRegistrationDocument>,
   ) {}
 
   async login(dto: LoginDto, meta: RequestContextMeta = {}): Promise<AuthTokensResponse> {
+    return this.authenticateUser(dto, meta, 'STAFF');
+  }
+
+  async loginTrainee(dto: LoginDto, meta: RequestContextMeta = {}): Promise<AuthTokensResponse> {
+    return this.authenticateUser(dto, meta, 'TRAINEE');
+  }
+
+  signupTrainee(dto: TraineeSignupDto, meta?: RequestContextMeta): Promise<AuthTokensResponse> {
+    void dto;
+    void meta;
+    return Promise.reject(
+      new ForbiddenException({
+        message:
+          'Public trainee registration is disabled. Only Super Admin or Admin can create trainee accounts.',
+        errorCode: 'TRAINEE_SELF_SIGNUP_DISABLED',
+      }),
+    );
+  }
+
+  async getTraineeProfile(userId: string) {
+    const user = await this.userModel.findOne({
+      _id: userId,
+      userType: UserType.TRAINEE,
+      isDeleted: false,
+    });
+    if (!user || user.status !== UserStatus.ACTIVE) {
+      throw new ForbiddenException('Trainee profile is not accessible for this account');
+    }
+    return this.serializeTraineeProfile(user);
+  }
+
+  async updateTraineeProfile(userId: string, dto: UpdateTraineeProfileDto) {
+    const user = await this.userModel.findOne({
+      _id: userId,
+      userType: UserType.TRAINEE,
+      isDeleted: false,
+    });
+    if (!user || user.status !== UserStatus.ACTIVE) {
+      throw new ForbiddenException('Trainee profile is not accessible for this account');
+    }
+
+    if (dto.firstName !== undefined) user.firstName = dto.firstName.trim();
+    if (dto.lastName !== undefined) user.lastName = dto.lastName.trim();
+    if (dto.phone !== undefined) user.phone = dto.phone.trim();
+    if (dto.highestQualification !== undefined) {
+      user.highestQualification = dto.highestQualification.trim() || undefined;
+    }
+    if (dto.companyOrOrganization !== undefined) {
+      user.companyOrOrganization = dto.companyOrOrganization.trim() || undefined;
+    }
+    if (dto.ndtExperienceYears !== undefined) {
+      user.ndtExperienceYears = dto.ndtExperienceYears;
+    }
+    if (dto.dateOfBirth !== undefined) {
+      user.dateOfBirth = dto.dateOfBirth ? new Date(dto.dateOfBirth) : undefined;
+    }
+    if (dto.address !== undefined) user.address = dto.address.trim() || undefined;
+    if (dto.city !== undefined) user.city = dto.city.trim() || undefined;
+    if (dto.state !== undefined) user.state = dto.state.trim() || undefined;
+
+    await user.save();
+
+    await this.auditLogsService.record({
+      userId: user._id.toString(),
+      userEmail: user.email,
+      action: 'TRAINEE_PROFILE_UPDATED',
+      resource: 'users',
+      resourceId: user._id.toString(),
+    });
+
+    return this.serializeTraineeProfile(user);
+  }
+
+  private async authenticateUser(
+    dto: LoginDto,
+    meta: RequestContextMeta,
+    portalScope: 'STAFF' | 'TRAINEE',
+  ): Promise<AuthTokensResponse> {
     const email = dto.email.trim().toLowerCase();
     const user = await this.userModel.findOne({ email, isDeleted: false }).select('+passwordHash');
 
@@ -57,6 +147,19 @@ export class AuthService {
       throw new UnauthorizedException({
         message: 'Invalid email or password',
         errorCode: 'INVALID_CREDENTIALS',
+      });
+    }
+
+    if (portalScope === 'TRAINEE' && user.userType !== UserType.TRAINEE) {
+      throw new ForbiddenException({
+        message: 'Staff accounts must sign in through the Admin Portal',
+        errorCode: 'PORTAL_MISMATCH',
+      });
+    }
+    if (portalScope === 'STAFF' && user.userType === UserType.TRAINEE) {
+      throw new ForbiddenException({
+        message: 'Trainee accounts must sign in through the Trainee Portal',
+        errorCode: 'PORTAL_MISMATCH',
       });
     }
 
@@ -104,19 +207,72 @@ export class AuthService {
     user.lastLoginAt = new Date();
     await user.save();
 
+    if (user.userType === UserType.TRAINEE) {
+      await this.linkRegistrationsToTrainee(user._id, email);
+    }
+
     const authUser = await this.resolveUserClaims(user);
     const tokens = await this.issueTokenPair(authUser, undefined, meta);
 
     await this.auditLogsService.record({
       userId: authUser.userId,
       userEmail: authUser.email,
-      action: 'LOGIN_SUCCESS',
+      action: portalScope === 'TRAINEE' ? 'TRAINEE_LOGIN_SUCCESS' : 'LOGIN_SUCCESS',
       resource: 'auth',
       ipAddress: meta.ipAddress,
       userAgent: meta.userAgent,
     });
 
     return tokens;
+  }
+
+  private async ensureTraineeRole() {
+    const existing = await this.roleModel.findOne({ name: 'TRAINEE' });
+    if (existing) {
+      return existing;
+    }
+    return this.roleModel.findOneAndUpdate(
+      { name: 'TRAINEE' },
+      {
+        $setOnInsert: {
+          name: 'TRAINEE',
+          displayName: 'Training Candidate / Trainee',
+          description:
+            'Authenticated trainee account for profile management, course tracking, and certificate downloads.',
+          permissionCodes: [],
+          isSystemRole: true,
+          isActive: true,
+        },
+      },
+      { upsert: true, new: true },
+    );
+  }
+
+  private async linkRegistrationsToTrainee(userId: Types.ObjectId, email: string): Promise<void> {
+    await this.trainingRegistrationModel.updateMany(
+      { email: email.toLowerCase(), userId: { $exists: false } },
+      { $set: { userId } },
+    );
+  }
+
+  private serializeTraineeProfile(user: UserDocument) {
+    return {
+      _id: user._id.toString(),
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      phone: user.phone,
+      highestQualification: user.highestQualification,
+      companyOrOrganization: user.companyOrOrganization,
+      ndtExperienceYears: user.ndtExperienceYears ?? 0,
+      dateOfBirth: user.dateOfBirth,
+      address: user.address,
+      city: user.city,
+      state: user.state,
+      status: user.status,
+      userType: user.userType,
+      lastLoginAt: user.lastLoginAt,
+    };
   }
 
   async refresh(rawToken: string, meta: RequestContextMeta = {}): Promise<AuthTokensResponse> {

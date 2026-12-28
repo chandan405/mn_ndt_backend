@@ -12,6 +12,7 @@ export enum UserStatus {
 export enum UserType {
   STAFF = 'STAFF',
   CUSTOMER = 'CUSTOMER', // Reserved for Release 2 Customer Portal
+  TRAINEE = 'TRAINEE',
 }
 
 @Schema({ collection: 'users', timestamps: true })
@@ -48,6 +49,27 @@ export class User {
 
   @Prop({ type: Types.ObjectId, ref: 'Client', required: false })
   clientId?: Types.ObjectId;
+
+  @Prop({ trim: true, maxlength: 120 })
+  highestQualification?: string;
+
+  @Prop({ trim: true, maxlength: 160 })
+  companyOrOrganization?: string;
+
+  @Prop({ type: Number, min: 0 })
+  ndtExperienceYears?: number;
+
+  @Prop({ type: Date })
+  dateOfBirth?: Date;
+
+  @Prop({ trim: true, maxlength: 300 })
+  address?: string;
+
+  @Prop({ trim: true, maxlength: 100 })
+  city?: string;
+
+  @Prop({ trim: true, maxlength: 100 })
+  state?: string;
 
   @Prop({ type: Date })
   lastLoginAt?: Date;

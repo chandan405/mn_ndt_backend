@@ -35,7 +35,10 @@ export class UsersService {
   ) {}
 
   async findAll(query: PaginationQueryDto) {
-    const filter: Record<string, unknown> = { isDeleted: false };
+    const filter: Record<string, unknown> = {
+      isDeleted: false,
+      userType: { $ne: UserType.TRAINEE },
+    };
     if (query.search) {
       const regex = { $regex: escapeRegex(query.search), $options: 'i' };
       filter['$or'] = [{ email: regex }, { firstName: regex }, { lastName: regex }];

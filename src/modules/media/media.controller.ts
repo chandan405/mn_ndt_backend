@@ -144,11 +144,18 @@ export class MediaService {
   }
 
   async remove(id: string) {
-    const res = await this.mediaModel.updateOne(
+    const existing = await this.mediaModel.findOne({ _id: id, isDeleted: false }).lean();
+    if (!existing) throw new NotFoundException('Media asset not found');
+    await this.storageService.deleteFile(
+      existing.key,
+      existing.storageProvider,
+      existing.mimeType,
+      existing.bucketOrFolder,
+    );
+    await this.mediaModel.updateOne(
       { _id: id, isDeleted: false },
       { $set: { isDeleted: true, deletedAt: new Date() } },
     );
-    if (res.matchedCount === 0) throw new NotFoundException('Media asset not found');
   }
 }
 

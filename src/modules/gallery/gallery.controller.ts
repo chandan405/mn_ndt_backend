@@ -37,8 +37,14 @@ export class GalleryService {
   ) {}
 
   async findPublic(query: PaginationQueryDto & { category?: GalleryCategory }) {
-    const filter: Record<string, unknown> = { isPublished: true, isDeleted: false };
-    if (query.category) filter['category'] = query.category;
+    if (query.category === GalleryCategory.MACHINES) {
+      return { items: [], meta: buildPaginationMeta(query.page, query.limit, 0) };
+    }
+    const filter: Record<string, unknown> = {
+      isPublished: true,
+      isDeleted: false,
+      category: query.category ?? { $ne: GalleryCategory.MACHINES },
+    };
     if (query.search) {
       const regex = { $regex: escapeRegex(query.search), $options: 'i' };
       filter['$or'] = [{ title: regex }, { description: regex }, { location: regex }];

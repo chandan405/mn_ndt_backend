@@ -31,6 +31,8 @@ import {
   TrainingBatchSchema,
   TrainingCourse,
   TrainingCourseSchema,
+  TrainingRegistration,
+  TrainingRegistrationSchema,
   User,
   UserSchema,
 } from './schemas';
@@ -51,6 +53,7 @@ import { SeederService } from './seeders/seeder.service';
       { name: TeamMember.name, schema: TeamMemberSchema },
       { name: TrainingCourse.name, schema: TrainingCourseSchema },
       { name: TrainingBatch.name, schema: TrainingBatchSchema },
+      { name: TrainingRegistration.name, schema: TrainingRegistrationSchema },
       { name: Client.name, schema: ClientSchema },
       { name: ProjectCategory.name, schema: ProjectCategorySchema },
       { name: Page.name, schema: PageSchema },

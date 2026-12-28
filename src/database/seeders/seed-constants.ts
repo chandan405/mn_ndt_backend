@@ -123,6 +123,12 @@ export const SYSTEM_PERMISSIONS: Array<{
     description: 'Review and confirm candidate training registrations',
   },
   {
+    code: 'training.certificates',
+    module: 'training',
+    action: 'certificates',
+    description: 'Issue and download trainee training completion certificates',
+  },
+  {
     code: 'enquiries.read',
     module: 'enquiries',
     action: 'read',
@@ -283,6 +289,14 @@ export const SYSTEM_ROLES = [
     permissionCodes: [],
     isSystemRole: true,
   },
+  {
+    name: 'TRAINEE',
+    displayName: 'Training Candidate / Trainee',
+    description:
+      'Authenticated trainee account for profile management, course tracking, and certificate downloads.',
+    permissionCodes: [],
+    isSystemRole: true,
+  },
 ];
 
 export const SEED_NDT_SERVICES: Array<{
@@ -329,7 +343,7 @@ export const SEED_NDT_SERVICES: Array<{
     equipmentInfo: [
       'Calibrated digital ultrasonic flaw detector and transducers (details verified per project)',
     ],
-    standards: ['ASNT', 'ISO 9712', 'ASTM', 'API Standards'],
+    standards: ['ASNT', 'AWS', 'ASTM', 'API Standards'],
     isVerified: true,
     displayOrder: 1,
   },
@@ -356,7 +370,7 @@ export const SEED_NDT_SERVICES: Array<{
       'Indication interpretation under proper lighting and demagnetization',
     ],
     equipmentInfo: ['Calibrated electromagnetic yokes and calibrated magnetic field indicators'],
-    standards: ['ASNT', 'ISO 9712', 'ASTM'],
+    standards: ['ASNT', 'AWS', 'ASTM'],
     isVerified: true,
     displayOrder: 2,
   },
@@ -388,7 +402,7 @@ export const SEED_NDT_SERVICES: Array<{
       'Visual evaluation and post-inspection cleaning',
     ],
     equipmentInfo: ['Solvent-removable or water-washable dye/fluorescent penetrant consumables'],
-    standards: ['ASNT', 'ISO 9712', 'ASTM'],
+    standards: ['ASNT', 'AWS', 'ASTM'],
     isVerified: true,
     displayOrder: 3,
   },
@@ -419,7 +433,7 @@ export const SEED_NDT_SERVICES: Array<{
       'Documentation of observations and photographic evidence',
     ],
     equipmentInfo: ['Calibrated weld gauges, optical magnifiers, and light meters'],
-    standards: ['ASNT', 'ISO 9712', 'AWS / ASME (project-specific)'],
+    standards: ['ASNT', 'AWS / ASME (project-specific)'],
     isVerified: true,
     displayOrder: 4,
   },
@@ -571,7 +585,7 @@ export const SEED_NDT_SERVICES: Array<{
       'Automated or manual scanning and impedance signal analysis',
     ],
     equipmentInfo: ['Multi-frequency eddy current instrument and application-specific probes'],
-    standards: ['ASNT', 'ISO 9712', 'ASTM'],
+    standards: ['ASNT', 'AWS', 'ASTM'],
     isVerified: true,
     displayOrder: 9,
   },
@@ -583,7 +597,7 @@ export const SEED_NDT_SERVICES: Array<{
     introduction:
       'Radiographic Testing detects internal volumetric defects using X-rays or gamma rays without damaging the component.',
     technicalExplanation:
-      'Penetrating radiation passes through the test object onto film or digital detectors. Variations in thickness or internal voids absorb radiation differently, producing a permanent radiographic image.',
+      'Penetrating radiation passes through the test object onto film or digital detectors. Variations in thickness or internal voids absorb radiation differently, producing a permanent radiographic image aligned with AWS, ASME, and API weld acceptance criteria.',
     workingPrinciple:
       'Differential attenuation of X-ray or gamma radiation through material thickness.',
     applications: ['Pressure vessels', 'Pipelines', 'Weld inspection', 'Castings'],
@@ -599,7 +613,7 @@ export const SEED_NDT_SERVICES: Array<{
     equipmentInfo: [
       'Industrial radiography sources and calibrated film/viewing systems under strict radiation safety controls',
     ],
-    standards: ['ASNT', 'ISO 9712', 'ASTM', 'API Standards'],
+    standards: ['ASNT', 'AWS', 'ASTM', 'API Standards'],
     isVerified: true,
     displayOrder: 10,
   },
@@ -641,7 +655,7 @@ export const SEED_NDT_SERVICES: Array<{
     introduction:
       'Phased Array Ultrasonic Testing uses multi-element probes for electronic beam steering, focusing, and high-resolution weld imaging.',
     technicalExplanation:
-      'Multiple ultrasonic elements are pulsed with controlled time delays to sweep and focus sound beams across welds and complex geometries, generating A/B/C/S-scan cross-sectional views.',
+      'Multiple ultrasonic elements are pulsed with controlled time delays to sweep and focus sound beams across welds and complex geometries per AWS D1.1, ASME, and API standards, generating A/B/C/S-scan cross-sectional views.',
     workingPrinciple:
       'Constructive wave interference via electronically timed multi-element transducer arrays.',
     applications: [
@@ -662,7 +676,7 @@ export const SEED_NDT_SERVICES: Array<{
     equipmentInfo: [
       'Phased array ultrasonic unit, multi-element probes, wedges, and position encoders',
     ],
-    standards: ['ASNT', 'ISO 9712', 'ASTM', 'API Standards'],
+    standards: ['ASNT', 'AWS', 'ASTM', 'API Standards'],
     isVerified: true,
     displayOrder: 12,
   },
@@ -674,7 +688,7 @@ export const SEED_NDT_SERVICES: Array<{
     introduction:
       'Time of Flight Diffraction provides precise flaw height sizing and detection across thick-walled welds using diffracted wave tips.',
     technicalExplanation:
-      'A pair of angled longitudinal transducers straddles the weld; tips of embedded defects diffract ultrasonic energy regardless of flaw orientation, enabling accurate through-wall sizing.',
+      'A pair of angled longitudinal transducers straddles the weld; tips of embedded defects diffract ultrasonic energy regardless of flaw orientation, enabling accurate through-wall sizing aligned with AWS, ASME, and ASTM procedures.',
     workingPrinciple:
       'Arrival-time measurement of ultrasonic waves diffracted from upper and lower crack tips.',
     applications: [
@@ -692,7 +706,7 @@ export const SEED_NDT_SERVICES: Array<{
       'Diffraction hyperbola analysis and sizing report',
     ],
     equipmentInfo: ['TOFD-capable ultrasonic flaw detector, matched probes, and encoded scanner'],
-    standards: ['ASNT', 'ISO 9712', 'ASTM'],
+    standards: ['ASNT', 'AWS', 'ASTM'],
     isVerified: true,
     displayOrder: 13,
   },
@@ -966,7 +980,7 @@ export const SEED_NDT_SERVICES: Array<{
       'Diagnostic severity reporting',
     ],
     equipmentInfo: ['Condition monitoring vibration analyzer (scope confirmed per project)'],
-    standards: ['ISO vibration standards (project-specific)'],
+    standards: ['Applicable industrial vibration standards (project-specific)'],
     isVerified: false,
     displayOrder: 23,
   },
@@ -1099,7 +1113,7 @@ export const SEED_SERVICES: Array<{
       'Method-specific Technique Sheets',
       'Audit & Compliance Readiness Reports',
     ],
-    applicableStandards: ['ASNT SNT-TC-1A', 'ISO 9712', 'ASTM', 'API Standards'],
+    applicableStandards: ['ASNT SNT-TC-1A', 'AWS', 'ASTM', 'API Standards'],
     displayOrder: 1,
   },
   {
@@ -1124,6 +1138,46 @@ export const SEED_SERVICES: Array<{
     ],
     applicableStandards: ['ASME', 'AWS', 'ASTM', 'IS', 'API Standards'],
     displayOrder: 2,
+  },
+  {
+    slug: 'man-power-supply',
+    title: 'Man Power Supply (Qualified and Trained Professionals)',
+    category: ServiceCategory.MANPOWER_SUPPLY,
+    shortDescription:
+      'Deployment of qualified and trained NDT engineers, Level II technicians, and QA/QC inspectors across industrial project sites.',
+    fullDescription:
+      'Malla NDT Pvt. Ltd. supplies qualified, experienced, and trained NDT & inspection professionals tailored to shutdowns, fabrication yards, power plants, refineries, and infrastructure projects across India.',
+    keyOfferings: [
+      'Qualified ASNT Level II & Level III NDT Professionals',
+      'Trained Ultrasonic, Magnetic Particle, Penetrant & Radiographic Technicians',
+      'Welding & Fabrication QA/QC Inspection Engineers',
+      'Short-Term Shutdown & Long-Term Site Manpower Deployment',
+    ],
+    deliverables: [
+      'Verified Qualification & Experience Dossiers',
+      'Daily Inspection Execution & Progress Reports',
+      'AWS, ASME, ASTM & API Compliant Field Documentation',
+    ],
+    applicableStandards: ['ASNT SNT-TC-1A', 'AWS', 'ASTM', 'API Standards'],
+    displayOrder: 3,
+  },
+  {
+    slug: 'other-inspection-engineering-services',
+    title: 'Other Specialized Inspection & Engineering Services',
+    category: ServiceCategory.OTHER,
+    shortDescription:
+      'Custom NDT testing, vendor audits, technical manpower support, and project-specific engineering evaluations.',
+    fullDescription:
+      'For bespoke industrial testing requirements beyond standard NDT methods, Malla NDT Pvt. Ltd. configures project-specific inspection protocols, technical engineering support, and specialized field mobilization.',
+    keyOfferings: [
+      'Project-Specific NDT Procedure Development',
+      'Custom Multi-Method Testing Packages',
+      'Shutdown Inspection Coordination',
+      'Technical Engineering Consultation',
+    ],
+    deliverables: ['Customized Inspection & Test Plans', 'Detailed Technical Evaluation Reports'],
+    applicableStandards: ['ASNT', 'AWS', 'ASTM', 'IS', 'API Standards'],
+    displayOrder: 4,
   },
 ];
 
@@ -1430,7 +1484,7 @@ export const SEED_TEAM: Array<{
     department: 'Operations & Field Inspection',
     category: TeamCategory.LEADERSHIP,
     qualifications: ['B.Tech'],
-    certifications: ['SNT-TC-1A Level II (UT, MT, PT, RT, ECT)', 'ISO 9712 Level II (UT)'],
+    certifications: ['SNT-TC-1A Level II (UT, MT, PT, RT, ECT)', 'AWS Inspection Practices'],
     expertise: ['Fabrication', 'Oil and Gas', 'Powerplant', 'Mining', 'NDT inspection'],
     bio: 'Operations Director overseeing pan-India field inspection execution, fabrication quality surveillance, and multi-sector NDT operations.',
     displayOrder: 2,
@@ -1618,6 +1672,7 @@ export const SEED_GALLERY_ITEMS: Array<{
   tags: string[];
   isFeatured: boolean;
   displayOrder: number;
+  isPublished?: boolean;
 }> = [
   {
     title: 'Hands-On Ultrasonic & Magnetic Particle NDT Training Session',
@@ -1626,10 +1681,11 @@ export const SEED_GALLERY_ITEMS: Array<{
     description:
       'Candidates practicing ultrasonic flaw detection and magnetic particle weld examination on industrial pipe specimens under instructor supervision.',
     imageUrl: '/assets/images/gallery/training-lab.jpg',
-    location: 'Pipili Training Center, Odisha',
+    location: 'Kujang Training Center, Jagatsinghapur, Orissa',
     tags: ['Training', 'UT Level II', 'MT Level II', 'Practical Lab'],
     isFeatured: true,
     displayOrder: 1,
+    isPublished: true,
   },
   {
     title: 'Calibrated NDT Inspection Instruments & Reference Blocks',
@@ -1640,8 +1696,9 @@ export const SEED_GALLERY_ITEMS: Array<{
     imageUrl: '/assets/images/gallery/ndt-machines.jpg',
     location: 'Malla NDT Equipment Lab',
     tags: ['Machines', 'UT', 'PAUT', 'MT Yoke', 'Calibration'],
-    isFeatured: true,
+    isFeatured: false,
     displayOrder: 2,
+    isPublished: false,
   },
   {
     title: 'Industrial NDT Technical Seminar & Safety Workshop',

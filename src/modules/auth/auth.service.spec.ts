@@ -5,25 +5,34 @@ import { getModelToken } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as bcrypt from 'bcryptjs';
 import { Types } from 'mongoose';
-import { RefreshToken, Role, User, UserStatus, UserType } from '../../database/schemas';
+import {
+  RefreshToken,
+  Role,
+  TrainingRegistration,
+  User,
+  UserStatus,
+  UserType,
+} from '../../database/schemas';
 import { EmailService } from '../../integrations/email/email.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { AuthService } from './auth.service';
 
 describe('AuthService', () => {
   let service: AuthService;
-  let userModel: { findOne: jest.Mock };
-  let roleModel: { find: jest.Mock };
+  let userModel: { findOne: jest.Mock; create: jest.Mock };
+  let roleModel: { find: jest.Mock; findOne: jest.Mock; findOneAndUpdate: jest.Mock };
   let refreshTokenModel: { create: jest.Mock; findOne: jest.Mock; updateMany: jest.Mock };
+  let registrationModel: { updateMany: jest.Mock };
 
   beforeEach(async () => {
-    userModel = { findOne: jest.fn() };
-    roleModel = { find: jest.fn() };
+    userModel = { findOne: jest.fn(), create: jest.fn() };
+    roleModel = { find: jest.fn(), findOne: jest.fn(), findOneAndUpdate: jest.fn() };
     refreshTokenModel = {
       create: jest.fn().mockResolvedValue({}),
       findOne: jest.fn(),
       updateMany: jest.fn().mockResolvedValue({}),
     };
+    registrationModel = { updateMany: jest.fn().mockResolvedValue({}) };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -40,6 +49,7 @@ describe('AuthService', () => {
         { provide: getModelToken(User.name), useValue: userModel },
         { provide: getModelToken(Role.name), useValue: roleModel },
         { provide: getModelToken(RefreshToken.name), useValue: refreshTokenModel },
+        { provide: getModelToken(TrainingRegistration.name), useValue: registrationModel },
       ],
     }).compile();
 
@@ -165,5 +175,32 @@ describe('AuthService', () => {
     expect(profile.permissions).toContain('enquiries.read');
     expect(profile.permissions).toContain('reports.read');
     expect(profile.permissions).not.toContain('users.manage');
+  });
+
+  it('should reject public trainee self-signup because only Admin or Super Admin can create trainee accounts', async () => {
+    await expect(
+      service.signupTrainee({
+        firstName: 'Aarav',
+        lastName: 'Sharma',
+        email: 'trainee@example.com',
+        phone: '+91 9876543210',
+        password: 'Trainee@2026!',
+      }),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('should reject trainee credentials on staff login endpoint', async () => {
+    userModel.findOne.mockReturnValue({
+      select: jest.fn().mockResolvedValue({
+        _id: new Types.ObjectId(),
+        email: 'trainee@example.com',
+        status: UserStatus.ACTIVE,
+        userType: UserType.TRAINEE,
+      }),
+    });
+
+    await expect(
+      service.login({ email: 'trainee@example.com', password: 'Trainee@2026!' }),
+    ).rejects.toThrow(ForbiddenException);
   });
 });

@@ -1,4 +1,9 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import {
   BadRequestException,
@@ -8,7 +13,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash } from 'crypto';
-import { mkdirSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, unlinkSync, writeFileSync } from 'fs';
 import { extname, join } from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { StorageProvider } from '../../database/schemas';
@@ -250,6 +255,46 @@ export class StorageService {
     }
     const command = new GetObjectCommand({ Bucket: this.bucket, Key: key });
     return getSignedUrl(this.s3Client, command, { expiresIn: expiresInSeconds });
+  }
+
+  async deleteFile(
+    key: string,
+    storageProvider?: StorageProvider,
+    mimeType?: string,
+    bucketOrFolder?: string,
+  ): Promise<void> {
+    try {
+      if (storageProvider === StorageProvider.CLOUDINARY && this.isCloudinaryActive()) {
+        const resourceType = mimeType?.startsWith('image/') ? 'image' : 'raw';
+        const timestamp = String(Math.floor(Date.now() / 1000));
+        const signature = this.buildCloudinarySignature({ public_id: key, timestamp });
+        const formData = new FormData();
+        formData.append('public_id', key);
+        formData.append('timestamp', timestamp);
+        formData.append('api_key', this.cloudinaryApiKey!);
+        formData.append('signature', signature);
+
+        await fetch(
+          `https://api.cloudinary.com/v1_1/${this.cloudinaryCloudName}/${resourceType}/destroy`,
+          { method: 'POST', body: formData },
+        );
+        return;
+      }
+
+      if (this.s3Client && bucketOrFolder !== 'local-uploads') {
+        await this.s3Client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+        return;
+      }
+
+      if (bucketOrFolder === 'local-uploads') {
+        const localPath = join(process.cwd(), 'uploads', key);
+        if (existsSync(localPath)) {
+          unlinkSync(localPath);
+        }
+      }
+    } catch (err) {
+      this.logger.warn(`Could not delete remote/local object for key ${key}: ${String(err)}`);
+    }
   }
 
   private async uploadToCloudinary(

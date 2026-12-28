@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Patch, Post, Req, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Request, Response } from 'express';
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -11,6 +11,8 @@ import {
   LoginDto,
   RefreshTokenDto,
   ResetPasswordDto,
+  TraineeSignupDto,
+  UpdateTraineeProfileDto,
 } from './dto/auth.dto';
 
 const REFRESH_COOKIE_NAME = 'malla_refresh_token';
@@ -44,6 +46,79 @@ export class AuthController {
       },
       'Authenticated successfully',
     );
+  }
+
+  @Public()
+  @Post('trainee/signup')
+  @HttpCode(HttpStatus.FORBIDDEN)
+  @ApiOperation({
+    summary: 'Disabled: trainee accounts can only be created by Admin or Super Admin',
+  })
+  async traineeSignup(
+    @Body() dto: TraineeSignupDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.signupTrainee(dto, {
+      ipAddress: req.ip,
+      userAgent: req.get('user-agent'),
+    });
+
+    this.setRefreshCookie(res, result.refreshToken);
+    return buildSuccessResponse(
+      {
+        accessToken: result.accessToken,
+        refreshToken: result.refreshToken,
+        expiresIn: result.expiresIn,
+        user: result.user,
+      },
+      'Trainee profile created successfully',
+    );
+  }
+
+  @Public()
+  @Post('trainee/login')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Authenticate a trainee profile account' })
+  async traineeLogin(
+    @Body() dto: LoginDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.loginTrainee(dto, {
+      ipAddress: req.ip,
+      userAgent: req.get('user-agent'),
+    });
+
+    this.setRefreshCookie(res, result.refreshToken);
+    return buildSuccessResponse(
+      {
+        accessToken: result.accessToken,
+        refreshToken: result.refreshToken,
+        expiresIn: result.expiresIn,
+        user: result.user,
+      },
+      'Trainee authenticated successfully',
+    );
+  }
+
+  @Get('trainee/profile')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Fetch full profile details for the authenticated trainee' })
+  async getTraineeProfile(@CurrentUser('userId') userId: string) {
+    const profile = await this.authService.getTraineeProfile(userId);
+    return buildSuccessResponse(profile, 'Trainee profile fetched successfully');
+  }
+
+  @Patch('trainee/profile')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Update profile details for the authenticated trainee' })
+  async updateTraineeProfile(
+    @CurrentUser('userId') userId: string,
+    @Body() dto: UpdateTraineeProfileDto,
+  ) {
+    const profile = await this.authService.updateTraineeProfile(userId, dto);
+    return buildSuccessResponse(profile, 'Trainee profile updated successfully');
   }
 
   @Public()

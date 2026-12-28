@@ -1,5 +1,21 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEmail, IsNotEmpty, IsOptional, IsString, Matches, MinLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsDateString,
+  IsEmail,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
+
+const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d]).+$/;
+const STRONG_PASSWORD_MSG =
+  'Password must contain uppercase, lowercase, number, and special character';
 
 export class LoginDto {
   @ApiProperty({ example: 'admin@mallandt.local' })
@@ -10,6 +26,144 @@ export class LoginDto {
   @IsString()
   @IsNotEmpty()
   password!: string;
+}
+
+export class TraineeSignupDto {
+  @ApiProperty({ example: 'Aarav' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(80)
+  firstName!: string;
+
+  @ApiProperty({ example: 'Sharma' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(80)
+  lastName!: string;
+
+  @ApiProperty({ example: 'trainee@example.com' })
+  @IsEmail()
+  @MaxLength(160)
+  email!: string;
+
+  @ApiProperty({ example: '+91 9876543210' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(30)
+  phone!: string;
+
+  @ApiProperty({ minLength: 10 })
+  @IsString()
+  @MinLength(10)
+  @Matches(STRONG_PASSWORD_REGEX, { message: STRONG_PASSWORD_MSG })
+  password!: string;
+
+  @ApiPropertyOptional({ example: 'B.Tech Mechanical Engineering' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  highestQualification?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  companyOrOrganization?: string;
+
+  @ApiPropertyOptional({ example: 2 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  ndtExperienceYears?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsDateString()
+  dateOfBirth?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  address?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  city?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  state?: string;
+}
+
+export class UpdateTraineeProfileDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(80)
+  firstName?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(80)
+  lastName?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(30)
+  phone?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  highestQualification?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  companyOrOrganization?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  ndtExperienceYears?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsDateString()
+  dateOfBirth?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  address?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  city?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  state?: string;
 }
 
 export class RefreshTokenDto {
@@ -35,9 +189,7 @@ export class ResetPasswordDto {
   @ApiProperty({ minLength: 10 })
   @IsString()
   @MinLength(10)
-  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d]).+$/, {
-    message: 'Password must contain uppercase, lowercase, number, and special character',
-  })
+  @Matches(STRONG_PASSWORD_REGEX, { message: STRONG_PASSWORD_MSG })
   newPassword!: string;
 }
 
@@ -50,8 +202,6 @@ export class ChangePasswordDto {
   @ApiProperty({ minLength: 10 })
   @IsString()
   @MinLength(10)
-  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d]).+$/, {
-    message: 'Password must contain uppercase, lowercase, number, and special character',
-  })
+  @Matches(STRONG_PASSWORD_REGEX, { message: STRONG_PASSWORD_MSG })
   newPassword!: string;
 }

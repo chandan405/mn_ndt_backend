@@ -8,6 +8,7 @@ export enum TrainingRegistrationStatus {
   UNDER_REVIEW = 'UNDER_REVIEW',
   APPROVED = 'APPROVED',
   CONFIRMED = 'CONFIRMED',
+  COMPLETED = 'COMPLETED',
   REJECTED = 'REJECTED',
   CANCELLED = 'CANCELLED',
 }
@@ -40,6 +41,9 @@ export class TrainingRegistration {
 
   @Prop({ type: Types.ObjectId, ref: 'TrainingBatch', required: true })
   batchId!: Types.ObjectId;
+
+  @Prop({ type: Types.ObjectId, ref: 'User', required: false })
+  userId?: Types.ObjectId;
 
   @Prop({ required: true, trim: true, maxlength: 120 })
   candidateName!: string;
@@ -95,10 +99,31 @@ export class TrainingRegistration {
 
   @Prop({ type: Date })
   confirmedAt?: Date;
+
+  @Prop({ type: Date })
+  completedAt?: Date;
+
+  @Prop({ trim: true, uppercase: true, maxlength: 50 })
+  certificateNumber?: string;
+
+  @Prop({ type: Boolean, default: false })
+  certificateIssued?: boolean;
+
+  @Prop({ type: Date })
+  certificateIssuedAt?: Date;
+
+  @Prop({ type: Types.ObjectId, ref: 'User' })
+  certificateIssuedBy?: Types.ObjectId;
+
+  @Prop({ trim: true, maxlength: 500 })
+  certificateRemarks?: string;
 }
 
 export const TrainingRegistrationSchema = SchemaFactory.createForClass(TrainingRegistration);
 
 TrainingRegistrationSchema.index({ registrationNumber: 1 }, { unique: true });
 TrainingRegistrationSchema.index({ batchId: 1, email: 1 });
+TrainingRegistrationSchema.index({ userId: 1, createdAt: -1 });
+TrainingRegistrationSchema.index({ email: 1, createdAt: -1 });
+TrainingRegistrationSchema.index({ certificateNumber: 1 }, { unique: true, sparse: true });
 TrainingRegistrationSchema.index({ status: 1, createdAt: -1 });

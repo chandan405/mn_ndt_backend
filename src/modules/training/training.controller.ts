@@ -1,7 +1,8 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { IsEnum, IsMongoId, IsOptional } from 'class-validator';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Response } from 'express';
+import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { ApiSuccessResponse } from '../../common/dto/api-response.dto';
@@ -9,8 +10,10 @@ import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { buildSuccessResponse } from '../../common/utils/response.util';
 import { TrainingRegistrationStatus } from '../../database/schemas';
 import {
+  AdminCreateTraineeDto,
   AdminCreateTrainingRegistrationDto,
   AdminUpdateTrainingRegistrationDto,
+  CompleteTrainingRegistrationDto,
   CreateTrainingBatchDto,
   CreateTrainingCourseDto,
   CreateTrainingRegistrationDto,
@@ -69,6 +72,40 @@ export class TrainingController {
   async register(@Body() dto: CreateTrainingRegistrationDto) {
     const data = await this.trainingService.registerCandidate(dto);
     return buildSuccessResponse(data, 'Training registration submitted successfully');
+  }
+
+  // Authenticated Trainee Portal endpoints
+  @Get('training/portal/registrations')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'List training registrations and certificates for signed-in trainee' })
+  async findMyRegistrations(@CurrentUser() user: AuthenticatedUser) {
+    const data = await this.trainingService.findMyRegistrations(user);
+    return buildSuccessResponse(data, 'Trainee registrations fetched successfully');
+  }
+
+  @Post('training/portal/registrations')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Submit training registration linked to signed-in trainee profile' })
+  async registerAsTrainee(
+    @Body() dto: CreateTrainingRegistrationDto,
+    @CurrentUser('userId') userId: string,
+  ) {
+    const data = await this.trainingService.registerCandidate(dto, userId);
+    return buildSuccessResponse(data, 'Training registration submitted successfully');
+  }
+
+  @Get('training/portal/registrations/:id/certificate')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Download completion certificate PDF for signed-in trainee' })
+  async downloadMyCertificate(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res() res: Response,
+  ) {
+    const { buffer, fileName } = await this.trainingService.generateCertificateForTrainee(id, user);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    res.send(buffer);
   }
 
   // Admin endpoints
@@ -189,5 +226,71 @@ export class TrainingController {
   ) {
     const data = await this.trainingService.reviewRegistration(id, dto, userId);
     return buildSuccessResponse(data, 'Training registration reviewed successfully');
+  }
+
+  @Patch('admin/training/registrations/:id/complete')
+  @ApiBearerAuth('access-token')
+  @RequirePermissions('training.review')
+  @ApiOperation({ summary: 'Mark training completed and issue completion certificate' })
+  async completeRegistration(
+    @Param('id') id: string,
+    @Body() dto: CompleteTrainingRegistrationDto,
+    @CurrentUser('userId') userId: string,
+  ) {
+    const data = await this.trainingService.completeRegistration(id, dto, userId);
+    return buildSuccessResponse(data, 'Training completed and certificate issued successfully');
+  }
+
+  @Get('admin/training/registrations/:id/certificate')
+  @ApiBearerAuth('access-token')
+  @RequirePermissions('training.read')
+  @ApiOperation({
+    summary: 'Download trainee completion certificate PDF (Admin & Super Admin only)',
+  })
+  async downloadCertificateAsAdmin(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res() res: Response,
+  ) {
+    const { buffer, fileName } = await this.trainingService.generateCertificateForAdmin(id, user);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    res.send(buffer);
+  }
+
+  @Get('admin/training/trainees')
+  @ApiBearerAuth('access-token')
+  @RequirePermissions('training.read')
+  @ApiOperation({
+    summary: 'List registered trainee profiles with enrollment & certificate details',
+  })
+  async findAdminTrainees(
+    @Query() query: PaginationQueryDto,
+  ): Promise<ApiSuccessResponse<Array<Record<string, unknown>>>> {
+    const result = await this.trainingService.findAdminTrainees(query);
+    return buildSuccessResponse(result.items, 'Trainees fetched successfully', result.meta);
+  }
+
+  @Get('admin/training/trainees/:id')
+  @ApiBearerAuth('access-token')
+  @RequirePermissions('training.read')
+  @ApiOperation({ summary: 'Get full trainee profile and training history' })
+  async findAdminTraineeById(
+    @Param('id') id: string,
+  ): Promise<ApiSuccessResponse<Record<string, unknown>>> {
+    const data = await this.trainingService.findAdminTraineeById(id);
+    return buildSuccessResponse(data, 'Trainee details fetched successfully');
+  }
+
+  @Post('admin/training/trainees')
+  @ApiBearerAuth('access-token')
+  @RequirePermissions('training.manage')
+  @ApiOperation({ summary: 'Create a trainee account (Admin and Super Admin only)' })
+  async createAdminTrainee(
+    @Body() dto: AdminCreateTraineeDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<ApiSuccessResponse<Record<string, unknown>>> {
+    const data = await this.trainingService.createAdminTrainee(dto, user);
+    return buildSuccessResponse(data, 'Trainee account created successfully');
   }
 }

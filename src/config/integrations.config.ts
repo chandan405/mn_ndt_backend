@@ -50,6 +50,6 @@ export const integrationsConfig = registerAs('integrations', (): IntegrationsCon
     cloudinaryApiSecret,
     resendApiKey: process.env.RESEND_API_KEY || undefined,
     emailFrom: process.env.EMAIL_FROM ?? 'Malla NDT <noreply@mallandt.example.com>',
-    adminNotificationEmail: process.env.ADMIN_NOTIFICATION_EMAIL ?? 'abinash.ndtservices@gmail.com',
+    adminNotificationEmail: process.env.ADMIN_NOTIFICATION_EMAIL ?? 'info.mallandt@gmail.com',
   };
 });

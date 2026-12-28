@@ -11,8 +11,10 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   Min,
+  MinLength,
   ValidateNested,
 } from 'class-validator';
 import {
@@ -332,3 +334,101 @@ export class AdminCreateTrainingRegistrationDto {
 export class AdminUpdateTrainingRegistrationDto extends PartialType(
   AdminCreateTrainingRegistrationDto,
 ) {}
+
+export class CompleteTrainingRegistrationDto {
+  @ApiPropertyOptional({ description: 'Completion date ISO string (defaults to now)' })
+  @IsOptional()
+  @IsDateString()
+  completedAt?: string;
+
+  @ApiPropertyOptional({
+    description: 'Optional custom certificate number (auto-generated if omitted)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  certificateNumber?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  certificateRemarks?: string;
+}
+
+const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d]).+$/;
+
+export class AdminCreateTraineeDto {
+  @ApiProperty({ example: 'Aarav' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(80)
+  firstName!: string;
+
+  @ApiProperty({ example: 'Sharma' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(80)
+  lastName!: string;
+
+  @ApiProperty({ example: 'trainee@example.com' })
+  @IsEmail()
+  @MaxLength(160)
+  email!: string;
+
+  @ApiProperty({ example: '+91 9876543210' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(30)
+  phone!: string;
+
+  @ApiProperty({ minLength: 10 })
+  @IsString()
+  @MinLength(10)
+  @Matches(STRONG_PASSWORD_REGEX, {
+    message: 'Password must contain uppercase, lowercase, number, and special character',
+  })
+  password!: string;
+
+  @ApiPropertyOptional({ example: 'B.Tech Mechanical Engineering' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  highestQualification?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  companyOrOrganization?: string;
+
+  @ApiPropertyOptional({ example: 2 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  ndtExperienceYears?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsDateString()
+  dateOfBirth?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  address?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  city?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  state?: string;
+}

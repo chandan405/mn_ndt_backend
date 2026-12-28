@@ -7,6 +7,8 @@ import {
   RefreshTokenSchema,
   Role,
   RoleSchema,
+  TrainingRegistration,
+  TrainingRegistrationSchema,
   User,
   UserSchema,
 } from '../../database/schemas';
@@ -22,6 +24,7 @@ import { JwtStrategy } from './strategies/jwt.strategy';
       { name: User.name, schema: UserSchema },
       { name: Role.name, schema: RoleSchema },
       { name: RefreshToken.name, schema: RefreshTokenSchema },
+      { name: TrainingRegistration.name, schema: TrainingRegistrationSchema },
     ]),
   ],
   controllers: [AuthController],

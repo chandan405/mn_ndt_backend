@@ -10,6 +10,7 @@ import {
   ClientVerificationStatus,
   CompanyProfile,
   CompanyProfileDocument,
+  GalleryCategory,
   GalleryItem,
   GalleryItemDocument,
   Industry,
@@ -41,6 +42,9 @@ import {
   TrainingCourse,
   TrainingCourseDocument,
   TrainingMode,
+  TrainingRegistration,
+  TrainingRegistrationDocument,
+  TrainingRegistrationStatus,
   User,
   UserDocument,
   UserStatus,
@@ -75,6 +79,8 @@ export class SeederService {
     @InjectModel(TeamMember.name) private readonly teamModel: Model<TeamMemberDocument>,
     @InjectModel(TrainingCourse.name) private readonly courseModel: Model<TrainingCourseDocument>,
     @InjectModel(TrainingBatch.name) private readonly batchModel: Model<TrainingBatchDocument>,
+    @InjectModel(TrainingRegistration.name)
+    private readonly registrationModel: Model<TrainingRegistrationDocument>,
     @InjectModel(Client.name) private readonly clientModel: Model<ClientDocument>,
     @InjectModel(GalleryItem.name) private readonly galleryModel: Model<GalleryItemDocument>,
     @InjectModel(ProjectCategory.name)
@@ -95,6 +101,9 @@ export class SeederService {
     await this.seedIndustries();
     await this.seedTeamMembers();
     await this.seedTrainingCoursesAndBatches();
+    if (options.seedAdminUser) {
+      await this.seedDemoTraineesAndRegistrations();
+    }
     await this.seedClients();
     await this.seedGallery();
     await this.seedProjectCategories();
@@ -128,100 +137,332 @@ export class SeederService {
     const adminPassword = configuredPassword || 'MallaNdt@Admin2026!';
 
     const existing = await this.userModel.findOne({ email: adminEmail.toLowerCase() });
-    if (existing) {
-      return;
+    if (!existing) {
+      const superAdminRole = await this.roleModel.findOne({ name: 'SUPER_ADMIN' });
+      const passwordHash = await bcrypt.hash(adminPassword, 12);
+
+      await this.userModel.create({
+        email: adminEmail.toLowerCase(),
+        passwordHash,
+        firstName: 'System',
+        lastName: 'Administrator',
+        roleIds: superAdminRole ? [superAdminRole._id] : [],
+        status: UserStatus.ACTIVE,
+        userType: UserType.STAFF,
+      });
+      this.logger.warn(`Seeded development SUPER_ADMIN account: ${adminEmail}`);
     }
 
-    const superAdminRole = await this.roleModel.findOne({ name: 'SUPER_ADMIN' });
-    const passwordHash = await bcrypt.hash(adminPassword, 12);
+    const opsAdminEmail = 'admin.ops@mallandt.local';
+    const existingOpsAdmin = await this.userModel.findOne({ email: opsAdminEmail });
+    if (!existingOpsAdmin) {
+      const adminRole = await this.roleModel.findOne({ name: 'ADMIN' });
+      const passwordHash = await bcrypt.hash(adminPassword, 12);
+      await this.userModel.create({
+        email: opsAdminEmail,
+        passwordHash,
+        firstName: 'Operations',
+        lastName: 'Admin',
+        roleIds: adminRole ? [adminRole._id] : [],
+        status: UserStatus.ACTIVE,
+        userType: UserType.STAFF,
+      });
+      this.logger.warn(`Seeded development ADMIN account: ${opsAdminEmail}`);
+    }
+  }
 
-    await this.userModel.create({
-      email: adminEmail.toLowerCase(),
-      passwordHash,
-      firstName: 'System',
-      lastName: 'Administrator',
-      roleIds: superAdminRole ? [superAdminRole._id] : [],
-      status: UserStatus.ACTIVE,
-      userType: UserType.STAFF,
-    });
-    this.logger.warn(`Seeded development SUPER_ADMIN account: ${adminEmail}`);
+  private async seedDemoTraineesAndRegistrations(): Promise<void> {
+    const traineeRole = await this.roleModel.findOne({ name: 'TRAINEE' });
+    const traineePasswordHash = await bcrypt.hash('Trainee@2026!', 12);
+
+    const demoTrainees = [
+      {
+        email: 'trainee@mallandt.local',
+        firstName: 'Aarav',
+        lastName: 'Sharma',
+        phone: '+91 98765 43210',
+        highestQualification: 'B.Tech Mechanical Engineering',
+        companyOrOrganization: 'Larsen & Toubro Heavy Engineering',
+        ndtExperienceYears: 2,
+        city: 'Bhubaneswar',
+        state: 'Odisha',
+        address: 'Plot 14, Industrial Estate, Bhubaneswar',
+      },
+      {
+        email: 'priya.trainee@mallandt.local',
+        firstName: 'Priya',
+        lastName: 'Nair',
+        phone: '+91 98201 11223',
+        highestQualification: 'Diploma in Mechanical Engineering',
+        companyOrOrganization: 'Reliance Infrastructure',
+        ndtExperienceYears: 1,
+        city: 'Gandhinagar',
+        state: 'Gujarat',
+        address: 'Sector 11, Gandhinagar',
+      },
+    ];
+
+    const traineeMap = new Map<string, UserDocument>();
+    for (const item of demoTrainees) {
+      let user = await this.userModel.findOne({ email: item.email });
+      if (!user) {
+        user = await this.userModel.create({
+          ...item,
+          passwordHash: traineePasswordHash,
+          roleIds: traineeRole ? [traineeRole._id] : [],
+          status: UserStatus.ACTIVE,
+          userType: UserType.TRAINEE,
+        });
+        this.logger.warn(`Seeded demo TRAINEE account: ${item.email}`);
+      }
+      traineeMap.set(item.email, user);
+    }
+
+    const courses = await this.courseModel.find({ isDeleted: false }).sort({ code: 1 }).lean();
+    if (courses.length === 0) return;
+
+    const utCourse = courses.find((c) => c.code === 'UT-L2') ?? courses[0];
+    const mtCourse = courses.find((c) => c.code === 'MT-L2') ?? courses[1] ?? courses[0];
+    const ptCourse = courses.find((c) => c.code === 'PT-L2') ?? courses[2] ?? courses[0];
+
+    const [utBatch, mtBatch, ptBatch] = await Promise.all([
+      this.batchModel.findOne({ courseId: utCourse._id }),
+      this.batchModel.findOne({ courseId: mtCourse._id }),
+      this.batchModel.findOne({ courseId: ptCourse._id }),
+    ]);
+
+    const adminUser = await this.userModel
+      .findOne({ userType: UserType.STAFF, isDeleted: false })
+      .select('_id')
+      .lean();
+    const aarav = traineeMap.get('trainee@mallandt.local');
+    const priya = traineeMap.get('priya.trainee@mallandt.local');
+
+    const now = new Date();
+    const sampleRegistrations = [
+      utBatch && aarav
+        ? {
+            registrationNumber: 'MNDT-TRN-2026-0001',
+            courseId: utCourse._id,
+            batchId: utBatch._id,
+            userId: aarav._id,
+            candidateName: `${aarav.firstName} ${aarav.lastName}`,
+            email: aarav.email,
+            phone: aarav.phone ?? '+91 98765 43210',
+            companyOrOrganization: aarav.companyOrOrganization,
+            highestQualification: aarav.highestQualification ?? 'B.Tech Mechanical Engineering',
+            ndtExperienceYears: aarav.ndtExperienceYears ?? 2,
+            city: aarav.city,
+            state: aarav.state,
+            address: aarav.address,
+            status: TrainingRegistrationStatus.COMPLETED,
+            disclaimerAccepted: true,
+            reviewedBy: adminUser?._id,
+            reviewNotes: 'All theory & practical ultrasonic evaluations completed satisfactorily.',
+            confirmedAt: new Date(now.getTime() - 15 * 86400000),
+            completedAt: new Date(now.getTime() - 2 * 86400000),
+            certificateNumber: 'MNDT-CERT-2026-0001',
+            certificateIssued: true,
+            certificateIssuedAt: new Date(now.getTime() - 2 * 86400000),
+            certificateIssuedBy: adminUser?._id,
+            certificateRemarks:
+              'Completed Ultrasonic Testing Level II classroom and practical lab.',
+            statusHistory: [
+              {
+                status: TrainingRegistrationStatus.SUBMITTED,
+                notes: 'Registration submitted by trainee',
+                changedAt: new Date(now.getTime() - 20 * 86400000),
+              },
+              {
+                status: TrainingRegistrationStatus.CONFIRMED,
+                changedBy: adminUser?._id,
+                notes: 'Batch seat confirmed',
+                changedAt: new Date(now.getTime() - 15 * 86400000),
+              },
+              {
+                status: TrainingRegistrationStatus.COMPLETED,
+                changedBy: adminUser?._id,
+                notes: 'Training completed & certificate MNDT-CERT-2026-0001 issued',
+                changedAt: new Date(now.getTime() - 2 * 86400000),
+              },
+            ],
+          }
+        : null,
+      mtBatch && aarav
+        ? {
+            registrationNumber: 'MNDT-TRN-2026-0002',
+            courseId: mtCourse._id,
+            batchId: mtBatch._id,
+            userId: aarav._id,
+            candidateName: `${aarav.firstName} ${aarav.lastName}`,
+            email: aarav.email,
+            phone: aarav.phone ?? '+91 98765 43210',
+            companyOrOrganization: aarav.companyOrOrganization,
+            highestQualification: aarav.highestQualification ?? 'B.Tech Mechanical Engineering',
+            ndtExperienceYears: aarav.ndtExperienceYears ?? 2,
+            city: aarav.city,
+            state: aarav.state,
+            address: aarav.address,
+            status: TrainingRegistrationStatus.CONFIRMED,
+            disclaimerAccepted: true,
+            reviewedBy: adminUser?._id,
+            reviewNotes: 'Confirmed for upcoming Magnetic Particle Testing batch.',
+            confirmedAt: new Date(now.getTime() - 3 * 86400000),
+            statusHistory: [
+              {
+                status: TrainingRegistrationStatus.SUBMITTED,
+                notes: 'Registration submitted by trainee',
+                changedAt: new Date(now.getTime() - 5 * 86400000),
+              },
+              {
+                status: TrainingRegistrationStatus.CONFIRMED,
+                changedBy: adminUser?._id,
+                notes: 'Confirmed by administrator',
+                changedAt: new Date(now.getTime() - 3 * 86400000),
+              },
+            ],
+          }
+        : null,
+      ptBatch && priya
+        ? {
+            registrationNumber: 'MNDT-TRN-2026-0003',
+            courseId: ptCourse._id,
+            batchId: ptBatch._id,
+            userId: priya._id,
+            candidateName: `${priya.firstName} ${priya.lastName}`,
+            email: priya.email,
+            phone: priya.phone ?? '+91 98201 11223',
+            companyOrOrganization: priya.companyOrOrganization,
+            highestQualification: priya.highestQualification ?? 'Diploma in Mechanical Engineering',
+            ndtExperienceYears: priya.ndtExperienceYears ?? 1,
+            city: priya.city,
+            state: priya.state,
+            address: priya.address,
+            status: TrainingRegistrationStatus.SUBMITTED,
+            disclaimerAccepted: true,
+            statusHistory: [
+              {
+                status: TrainingRegistrationStatus.SUBMITTED,
+                notes: 'Registration submitted by trainee',
+                changedAt: new Date(now.getTime() - 1 * 86400000),
+              },
+            ],
+          }
+        : null,
+    ].filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
+
+    for (const reg of sampleRegistrations) {
+      const existingReg = await this.registrationModel.findOne({
+        registrationNumber: reg.registrationNumber,
+      });
+      if (!existingReg) {
+        await this.registrationModel.create(reg);
+        if (
+          reg.status === TrainingRegistrationStatus.CONFIRMED ||
+          reg.status === TrainingRegistrationStatus.COMPLETED
+        ) {
+          await this.batchModel.updateOne(
+            { _id: reg.batchId, $expr: { $lt: ['$enrolledCount', '$capacity'] } },
+            { $inc: { enrolledCount: 1 } },
+          );
+        }
+      }
+    }
   }
 
   private async seedCompanyProfileAndLocations(): Promise<void> {
+    const profilePayload = {
+      companyName: 'Malla NDT Pvt. Ltd.',
+      legalName: 'Malla NDT Private Limited',
+      tagline: 'Precision in Inspection. Confidence in Integrity.',
+      serviceTagline: 'NDT INSPECTION | TESTING | TRAINING | ENGINEERING SERVICES',
+      establishedYear: 2026,
+      aboutSummary:
+        'Malla NDT Pvt. Ltd. is a trusted provider of Non-Destructive Testing (NDT), industrial inspection, mechanical and civil testing, ASNT Level III consultancy, qualified manpower supply, and training services across India. Our experienced professionals deliver reliable inspection solutions to the aerospace, power, oil and gas, marine, steel, fabrication, and infrastructure sectors in compliance with ASNT, AWS, ASTM, IS, and API standards.',
+      vision:
+        "To become one of India's most trusted NDT inspection and training organizations through quality, integrity, and technical excellence.",
+      mission: [
+        'Deliver accurate and reliable inspection services.',
+        'Provide world-class NDT training.',
+        'Ensure customer satisfaction.',
+        'Promote safety and quality in every project.',
+      ],
+      whyChooseUs: [
+        'Experienced ASNT Level III professionals',
+        'Qualified and skilled inspection team',
+        'Modern NDT equipment and techniques',
+        'Quick and accurate report delivery',
+        'Competitive pricing',
+        'PAN India service support',
+        'Strong industrial safety compliance',
+        'Customer-focused approach',
+      ],
+      qualityPolicy: [
+        'Accurate inspection',
+        'Reliable reporting',
+        'Safety',
+        'Continuous improvement',
+        'Customer satisfaction',
+      ],
+      safetyCommitment: [
+        'Follow industrial safety standards',
+        'Deploy qualified personnel',
+        'Use calibrated equipment',
+        'Ensure timely reporting',
+        'Maintain ethical practices',
+      ],
+      standardsFollowed: ['ASNT', 'AWS', 'ASTM', 'IS', 'API Standards'],
+      primaryEmail: 'info.mallandt@gmail.com',
+      secondaryEmail: '',
+      primaryPhone: '+91 97778 54338',
+      secondaryPhone: '',
+      logoUrl: '/assets/images/brand/malla-ndt-full-logo.png',
+      markUrl: '/assets/images/brand/malla-ndt-mn-mark.png',
+      isActive: true,
+    };
+
     const existingProfile = await this.companyModel.findOne({ isActive: true });
     if (!existingProfile) {
-      await this.companyModel.create({
-        companyName: 'Malla NDT Pvt. Ltd.',
-        legalName: 'Malla NDT Private Limited',
-        tagline: 'Precision in Inspection. Confidence in Integrity.',
-        serviceTagline: 'NDT | INSPECTION | TESTING | TRAINING | ENGINEERING SERVICES',
-        establishedYear: 2021,
-        aboutSummary:
-          'Malla NDT Pvt. Ltd. is a trusted provider of Non-Destructive Testing (NDT), industrial inspection, mechanical and civil testing, consultancy, and training services across India. Our experienced professionals deliver reliable inspection solutions to the aerospace, power, oil and gas, marine, steel, fabrication, and infrastructure sectors in compliance with national and international standards.',
-        vision:
-          "To become one of India's most trusted NDT inspection and training organizations through quality, integrity, and technical excellence.",
-        mission: [
-          'Deliver accurate and reliable inspection services.',
-          'Provide world-class NDT training.',
-          'Ensure customer satisfaction.',
-          'Promote safety and quality in every project.',
-        ],
-        whyChooseUs: [
-          'Experienced ASNT Level III professionals',
-          'Qualified and skilled inspection team',
-          'Modern NDT equipment and techniques',
-          'Quick and accurate report delivery',
-          'Competitive pricing',
-          'PAN India service support',
-          'Strong industrial safety compliance',
-          'Customer-focused approach',
-        ],
-        qualityPolicy: [
-          'Accurate inspection',
-          'Reliable reporting',
-          'Safety',
-          'Continuous improvement',
-          'Customer satisfaction',
-        ],
-        safetyCommitment: [
-          'Follow industrial safety standards',
-          'Deploy qualified personnel',
-          'Use calibrated equipment',
-          'Ensure timely reporting',
-          'Maintain ethical practices',
-        ],
-        standardsFollowed: ['ASNT', 'ISO 9712', 'ASTM', 'IS', 'API Standards'],
-        primaryEmail: 'abinash.ndtservices@gmail.com',
-        secondaryEmail: 'surya.aes.ndtservices@gmail.com',
-        primaryPhone: '+91 82493 52281',
-        secondaryPhone: '+91 63705 41423',
-        logoUrl: '/assets/images/brand/malla-ndt-full-logo.png',
-        markUrl: '/assets/images/brand/malla-ndt-mn-mark.png',
-        verificationNotes: [
-          'Confirm official Vision wording (India-focused vs Global partner wording in Slide 3).',
-          'Confirm whether corporate domain emails replace Gmail contacts prior to launch.',
-        ],
-        isActive: true,
-      });
+      await this.companyModel.create(profilePayload);
+    } else {
+      await this.companyModel.updateOne(
+        { _id: existingProfile._id },
+        {
+          $set: {
+            serviceTagline: profilePayload.serviceTagline,
+            establishedYear: profilePayload.establishedYear,
+            aboutSummary: profilePayload.aboutSummary,
+            standardsFollowed: profilePayload.standardsFollowed,
+            primaryEmail: profilePayload.primaryEmail,
+            secondaryEmail: '',
+            primaryPhone: profilePayload.primaryPhone,
+            secondaryPhone: '',
+          },
+        },
+      );
     }
 
-    const locationCount = await this.locationModel.countDocuments();
-    if (locationCount === 0) {
+    const headOfficePayload = {
+      name: 'Head Office — Orissa',
+      type: LocationType.HEAD_OFFICE,
+      addressLine1: 'Plot no-179 Samagola, Kujang',
+      city: 'Kujang',
+      district: 'Jagatsinghapur',
+      state: 'Orissa',
+      postalCode: '754141',
+      country: 'India',
+      phones: ['+91 97778 54338'],
+      emails: ['info.mallandt@gmail.com'],
+      isPrimary: true,
+      isActive: true,
+    };
+
+    const existingHeadOffice = await this.locationModel.findOne({
+      type: LocationType.HEAD_OFFICE,
+    });
+    if (!existingHeadOffice) {
       await this.locationModel.insertMany([
-        {
-          name: 'Head Office — Odisha',
-          type: LocationType.HEAD_OFFICE,
-          addressLine1: 'Gudia Pokhari, Pipili',
-          city: 'Pipili',
-          district: 'Puri',
-          state: 'Odisha',
-          postalCode: '752104',
-          country: 'India',
-          phones: ['+91 82493 52281', '+91 63705 41423'],
-          emails: ['abinash.ndtservices@gmail.com', 'surya.aes.ndtservices@gmail.com'],
-          isPrimary: true,
-          isActive: true,
-        },
+        headOfficePayload,
         {
           name: 'Branch Office — Gujarat',
           type: LocationType.BRANCH_OFFICE,
@@ -232,12 +473,21 @@ export class SeederService {
           state: 'Gujarat',
           postalCode: '382423',
           country: 'India',
-          phones: ['+91 82493 52281', '+91 63705 41423'],
-          emails: ['abinash.ndtservices@gmail.com', 'surya.aes.ndtservices@gmail.com'],
+          phones: ['+91 97778 54338'],
+          emails: ['info.mallandt@gmail.com'],
           isPrimary: false,
           isActive: true,
         },
       ]);
+    } else {
+      await this.locationModel.updateOne(
+        { _id: existingHeadOffice._id },
+        { $set: headOfficePayload },
+      );
+      await this.locationModel.updateMany(
+        { type: LocationType.BRANCH_OFFICE },
+        { $set: { phones: ['+91 97778 54338'], emails: ['info.mallandt@gmail.com'] } },
+      );
     }
   }
 
@@ -251,9 +501,16 @@ export class SeederService {
 
     for (const item of SEED_NDT_SERVICES) {
       const heroImageUrl = categoryImageMap[item.category];
+      const { standards, technicalExplanation, ...insertFields } = item;
       await this.ndtServiceModel.updateOne(
         { code: item.code },
-        { $setOnInsert: { ...item, heroImageUrl } },
+        {
+          $setOnInsert: { ...insertFields, heroImageUrl },
+          $set: {
+            standards,
+            technicalExplanation,
+          },
+        },
         { upsert: true },
       );
       await this.ndtServiceModel.updateOne(
@@ -264,11 +521,21 @@ export class SeederService {
   }
 
   private async seedConsultancyAndTpiServices(): Promise<void> {
-    const heroImageUrl = '/assets/images/services/consultancy-tpi.jpg';
+    const heroImageMap: Record<string, string> = {
+      'level-iii-consultancy': '/assets/images/services/consultancy-tpi.jpg',
+      'third-party-inspection': '/assets/images/services/consultancy-tpi.jpg',
+      'man-power-supply': '/assets/images/gallery/field-inspection-service.jpg',
+      'other-inspection-engineering-services': '/assets/images/services/advanced-ndt.jpg',
+    };
     for (const item of SEED_SERVICES) {
+      const heroImageUrl = heroImageMap[item.slug] ?? '/assets/images/services/consultancy-tpi.jpg';
+      const { applicableStandards, ...insertFields } = item;
       await this.serviceModel.updateOne(
         { slug: item.slug },
-        { $setOnInsert: { ...item, heroImageUrl } },
+        {
+          $setOnInsert: { ...insertFields, heroImageUrl },
+          $set: { applicableStandards },
+        },
         { upsert: true },
       );
       await this.serviceModel.updateOne(
@@ -285,6 +552,12 @@ export class SeederService {
         { $setOnInsert: item },
         { upsert: true },
       );
+      if (item.category === GalleryCategory.MACHINES) {
+        await this.galleryModel.updateOne(
+          { slug: item.slug },
+          { $set: { isPublished: false, isFeatured: false } },
+        );
+      }
     }
   }
 
@@ -302,6 +575,18 @@ export class SeederService {
     const count = await this.teamModel.countDocuments();
     if (count === 0) {
       await this.teamModel.insertMany(SEED_TEAM);
+    } else {
+      await this.teamModel.updateOne(
+        { fullName: 'Mr. Suryakanta Malla' },
+        {
+          $set: {
+            certifications: [
+              'SNT-TC-1A Level II (UT, MT, PT, RT, ECT)',
+              'AWS Inspection Practices',
+            ],
+          },
+        },
+      );
     }
   }
 
@@ -314,6 +599,11 @@ export class SeederService {
       );
     }
 
+    await this.batchModel.updateMany(
+      { locationName: /Pipili/i },
+      { $set: { locationName: 'Kujang Training Center, Orissa' } },
+    );
+
     const batchCount = await this.batchModel.countDocuments();
     if (batchCount === 0) {
       const courses = await this.courseModel.find().lean();
@@ -324,7 +614,7 @@ export class SeederService {
         return {
           batchCode: `${course.code}-2026-B1`,
           courseId: course._id,
-          locationName: 'Pipili Training Center, Odisha',
+          locationName: 'Kujang Training Center, Orissa',
           startDate: start,
           endDate: end,
           mode: TrainingMode.HYBRID,
@@ -398,7 +688,7 @@ export class SeederService {
       {
         slug: 'home',
         title: 'Malla NDT Pvt. Ltd. — Precision in Inspection. Confidence in Integrity.',
-        subtitle: 'NDT | INSPECTION | TESTING | TRAINING | ENGINEERING SERVICES',
+        subtitle: 'NDT INSPECTION | TESTING | TRAINING | ENGINEERING SERVICES',
         status: PageStatus.PUBLISHED,
         sections: [
           {
@@ -417,7 +707,7 @@ export class SeederService {
       {
         slug: 'about',
         title: 'About Malla NDT Pvt. Ltd.',
-        subtitle: 'Established in 2021 — Delivering Technical Excellence Across India',
+        subtitle: 'Established in 2026 — Delivering Technical Excellence Across India',
         status: PageStatus.PUBLISHED,
         sections: [
           {
@@ -433,6 +723,9 @@ export class SeederService {
 
     for (const page of pages) {
       await this.pageModel.updateOne({ slug: page.slug }, { $setOnInsert: page }, { upsert: true });
+      if (page.slug === 'about' || page.slug === 'home') {
+        await this.pageModel.updateOne({ slug: page.slug }, { $set: { subtitle: page.subtitle } });
+      }
     }
 
     const seoEntries = [

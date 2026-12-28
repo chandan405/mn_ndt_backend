@@ -104,7 +104,7 @@ export class EnquiriesService {
 
     const adminEmail = this.configService.get<string>(
       'integrations.adminNotificationEmail',
-      'abinash.ndtservices@gmail.com',
+      'info.mallandt@gmail.com',
     );
     await Promise.all([
       this.emailService.sendEmail({
