@@ -267,6 +267,20 @@ export class SeederService {
             certificateIssuedBy: adminUser?._id,
             certificateRemarks:
               'Completed Ultrasonic Testing Level II classroom and practical lab.',
+            trainingHours: 40,
+            validTill: new Date(now.getTime() + 5 * 365 * 86400000),
+            examinerName: 'Technical Head',
+            examinerDetails: 'ASNT NDT Level III (UT, MT, PT, RT, VT)',
+            generalMarksObtained: 36,
+            generalTotalMarks: 40,
+            specificMarksObtained: 18,
+            specificTotalMarks: 20,
+            practicalMarksObtained: 91,
+            practicalTotalMarks: 100,
+            nearVision: 'J1 at 12 inch',
+            colorVision: 'Normal',
+            shadesOfGray: 'Normal',
+            eyeExamDate: new Date(now.getTime() - 3 * 86400000),
             statusHistory: [
               {
                 status: TrainingRegistrationStatus.SUBMITTED,
@@ -366,6 +380,31 @@ export class SeederService {
             { $inc: { enrolledCount: 1 } },
           );
         }
+      } else if (
+        existingReg.registrationNumber === 'MNDT-TRN-2026-0001' &&
+        existingReg.generalMarksObtained === undefined
+      ) {
+        await this.registrationModel.updateOne(
+          { _id: existingReg._id },
+          {
+            $set: {
+              trainingHours: 40,
+              validTill: new Date(now.getTime() + 5 * 365 * 86400000),
+              examinerName: 'Technical Head',
+              examinerDetails: 'ASNT NDT Level III (UT, MT, PT, RT, VT)',
+              generalMarksObtained: 36,
+              generalTotalMarks: 40,
+              specificMarksObtained: 18,
+              specificTotalMarks: 20,
+              practicalMarksObtained: 91,
+              practicalTotalMarks: 100,
+              nearVision: 'J1 at 12 inch',
+              colorVision: 'Normal',
+              shadesOfGray: 'Normal',
+              eyeExamDate: new Date(now.getTime() - 3 * 86400000),
+            },
+          },
+        );
       }
     }
   }
@@ -443,12 +482,12 @@ export class SeederService {
     }
 
     const headOfficePayload = {
-      name: 'Head Office — Orissa',
+      name: 'Head Office — Odisha',
       type: LocationType.HEAD_OFFICE,
       addressLine1: 'Plot no-179 Samagola, Kujang',
       city: 'Kujang',
       district: 'Jagatsinghapur',
-      state: 'Orissa',
+      state: 'Odisha',
       postalCode: '754141',
       country: 'India',
       phones: ['+91 97778 54338'],
@@ -559,6 +598,10 @@ export class SeederService {
         );
       }
     }
+    await this.galleryModel.updateMany(
+      { location: /Orissa/i },
+      { $set: { location: 'Kujang Training Center, Jagatsinghapur, Odisha' } },
+    );
   }
 
   private async seedIndustries(): Promise<void> {
@@ -600,8 +643,8 @@ export class SeederService {
     }
 
     await this.batchModel.updateMany(
-      { locationName: /Pipili/i },
-      { $set: { locationName: 'Kujang Training Center, Orissa' } },
+      { locationName: /Pipili|Orissa/i },
+      { $set: { locationName: 'Kujang Training Center, Odisha' } },
     );
 
     const batchCount = await this.batchModel.countDocuments();
@@ -614,7 +657,7 @@ export class SeederService {
         return {
           batchCode: `${course.code}-2026-B1`,
           courseId: course._id,
-          locationName: 'Kujang Training Center, Orissa',
+          locationName: 'Kujang Training Center, Odisha',
           startDate: start,
           endDate: end,
           mode: TrainingMode.HYBRID,

@@ -354,6 +354,101 @@ export class CompleteTrainingRegistrationDto {
   @IsString()
   @MaxLength(500)
   certificateRemarks?: string;
+
+  @ApiPropertyOptional({ description: 'Trainee passport photo URL for the certificate' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  candidatePhotoUrl?: string;
+
+  @ApiPropertyOptional({ example: 40 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  trainingHours?: number;
+
+  @ApiPropertyOptional({ description: 'Certificate validity expiry ISO date' })
+  @IsOptional()
+  @IsDateString()
+  validTill?: string;
+
+  @ApiPropertyOptional({ example: 'Technical Head / ASNT Level III' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  examinerName?: string;
+
+  @ApiPropertyOptional({ example: 'ASNT NDT Level III (UT, MT, PT, RT, VT)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  examinerDetails?: string;
+
+  @ApiPropertyOptional({ example: 36 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  generalMarksObtained?: number;
+
+  @ApiPropertyOptional({ example: 40 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  generalTotalMarks?: number;
+
+  @ApiPropertyOptional({ example: 18 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  specificMarksObtained?: number;
+
+  @ApiPropertyOptional({ example: 20 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  specificTotalMarks?: number;
+
+  @ApiPropertyOptional({ example: 91 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  practicalMarksObtained?: number;
+
+  @ApiPropertyOptional({ example: 100 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  practicalTotalMarks?: number;
+
+  @ApiPropertyOptional({ example: 'J1 at 12 inch' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  nearVision?: string;
+
+  @ApiPropertyOptional({ example: 'Normal' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  colorVision?: string;
+
+  @ApiPropertyOptional({ example: 'Normal' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  shadesOfGray?: string;
+
+  @ApiPropertyOptional({ description: 'Date of eye examination ISO string' })
+  @IsOptional()
+  @IsDateString()
+  eyeExamDate?: string;
 }
 
 const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d]).+$/;
@@ -431,4 +526,70 @@ export class AdminCreateTraineeDto {
   @IsString()
   @MaxLength(100)
   state?: string;
+
+  @ApiProperty({ description: 'Mandatory trainee passport photo URL' })
+  @IsString()
+  @IsNotEmpty({ message: 'Trainee passport photo is required' })
+  @MaxLength(500)
+  profilePhotoUrl!: string;
+}
+
+export class AdminUpdateTraineeDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(80)
+  firstName?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(80)
+  lastName?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(30)
+  phone?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  highestQualification?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  companyOrOrganization?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  ndtExperienceYears?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  city?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  state?: string;
+
+  @ApiProperty({ description: 'Mandatory trainee passport photo URL' })
+  @IsString()
+  @IsNotEmpty({ message: 'Trainee passport photo is required' })
+  @MaxLength(500)
+  profilePhotoUrl!: string;
 }

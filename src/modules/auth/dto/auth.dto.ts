@@ -99,6 +99,12 @@ export class TraineeSignupDto {
   @IsString()
   @MaxLength(100)
   state?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  profilePhotoUrl?: string;
 }
 
 export class UpdateTraineeProfileDto {
@@ -164,6 +170,12 @@ export class UpdateTraineeProfileDto {
   @IsString()
   @MaxLength(100)
   state?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  profilePhotoUrl?: string;
 }
 
 export class RefreshTokenDto {

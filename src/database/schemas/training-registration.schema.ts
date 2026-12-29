@@ -117,6 +117,51 @@ export class TrainingRegistration {
 
   @Prop({ trim: true, maxlength: 500 })
   certificateRemarks?: string;
+
+  @Prop({ trim: true, maxlength: 500 })
+  candidatePhotoUrl?: string;
+
+  @Prop({ type: Number, min: 1 })
+  trainingHours?: number;
+
+  @Prop({ type: Date })
+  validTill?: Date;
+
+  @Prop({ trim: true, maxlength: 120 })
+  examinerName?: string;
+
+  @Prop({ trim: true, maxlength: 200 })
+  examinerDetails?: string;
+
+  @Prop({ type: Number, min: 0 })
+  generalMarksObtained?: number;
+
+  @Prop({ type: Number, min: 1 })
+  generalTotalMarks?: number;
+
+  @Prop({ type: Number, min: 0 })
+  specificMarksObtained?: number;
+
+  @Prop({ type: Number, min: 1 })
+  specificTotalMarks?: number;
+
+  @Prop({ type: Number, min: 0 })
+  practicalMarksObtained?: number;
+
+  @Prop({ type: Number, min: 1 })
+  practicalTotalMarks?: number;
+
+  @Prop({ trim: true, maxlength: 80 })
+  nearVision?: string;
+
+  @Prop({ trim: true, maxlength: 80 })
+  colorVision?: string;
+
+  @Prop({ trim: true, maxlength: 80 })
+  shadesOfGray?: string;
+
+  @Prop({ type: Date })
+  eyeExamDate?: Date;
 }
 
 export const TrainingRegistrationSchema = SchemaFactory.createForClass(TrainingRegistration);

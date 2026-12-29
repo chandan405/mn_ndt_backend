@@ -121,6 +121,9 @@ export class AuthService {
     if (dto.address !== undefined) user.address = dto.address.trim() || undefined;
     if (dto.city !== undefined) user.city = dto.city.trim() || undefined;
     if (dto.state !== undefined) user.state = dto.state.trim() || undefined;
+    if (dto.profilePhotoUrl !== undefined) {
+      user.profilePhotoUrl = dto.profilePhotoUrl.trim() || undefined;
+    }
 
     await user.save();
 
@@ -269,6 +272,7 @@ export class AuthService {
       address: user.address,
       city: user.city,
       state: user.state,
+      profilePhotoUrl: user.profilePhotoUrl,
       status: user.status,
       userType: user.userType,
       lastLoginAt: user.lastLoginAt,

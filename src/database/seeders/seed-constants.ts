@@ -1681,7 +1681,7 @@ export const SEED_GALLERY_ITEMS: Array<{
     description:
       'Candidates practicing ultrasonic flaw detection and magnetic particle weld examination on industrial pipe specimens under instructor supervision.',
     imageUrl: '/assets/images/gallery/training-lab.jpg',
-    location: 'Kujang Training Center, Jagatsinghapur, Orissa',
+    location: 'Kujang Training Center, Jagatsinghapur, Odisha',
     tags: ['Training', 'UT Level II', 'MT Level II', 'Practical Lab'],
     isFeatured: true,
     displayOrder: 1,

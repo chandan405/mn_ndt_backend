@@ -12,6 +12,7 @@ import { TrainingRegistrationStatus } from '../../database/schemas';
 import {
   AdminCreateTraineeDto,
   AdminCreateTrainingRegistrationDto,
+  AdminUpdateTraineeDto,
   AdminUpdateTrainingRegistrationDto,
   CompleteTrainingRegistrationDto,
   CreateTrainingBatchDto,
@@ -292,5 +293,18 @@ export class TrainingController {
   ): Promise<ApiSuccessResponse<Record<string, unknown>>> {
     const data = await this.trainingService.createAdminTrainee(dto, user);
     return buildSuccessResponse(data, 'Trainee account created successfully');
+  }
+
+  @Patch('admin/training/trainees/:id')
+  @ApiBearerAuth('access-token')
+  @RequirePermissions('training.manage')
+  @ApiOperation({ summary: 'Update trainee profile and photo (Admin and Super Admin only)' })
+  async updateAdminTrainee(
+    @Param('id') id: string,
+    @Body() dto: AdminUpdateTraineeDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<ApiSuccessResponse<Record<string, unknown>>> {
+    const data = await this.trainingService.updateAdminTrainee(id, dto, user);
+    return buildSuccessResponse(data, 'Trainee account updated successfully');
   }
 }

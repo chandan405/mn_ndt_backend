@@ -90,6 +90,9 @@ export class MediaService {
     if (!file) {
       throw new BadRequestException('File payload is required');
     }
+    if (!Object.values(MediaCategory).includes(category)) {
+      throw new BadRequestException(`Invalid media category: ${category}`);
+    }
 
     const uploaded = await this.storageService.uploadFile(
       category,

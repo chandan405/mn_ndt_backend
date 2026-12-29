@@ -71,6 +71,9 @@ export class User {
   @Prop({ trim: true, maxlength: 100 })
   state?: string;
 
+  @Prop({ trim: true, maxlength: 500 })
+  profilePhotoUrl?: string;
+
   @Prop({ type: Date })
   lastLoginAt?: Date;
 

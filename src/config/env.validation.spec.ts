@@ -1,4 +1,4 @@
-import { parseCorsOrigins, PRODUCTION_FRONTEND_URL } from './app.config';
+import { parseCorsOrigins, PRODUCTION_FRONTEND_URL, PRODUCTION_FRONTEND_URLS } from './app.config';
 import { NodeEnvironment, validateEnv } from './env.validation';
 import { resolveOrGenerateJwtSecret } from './security.config';
 
@@ -9,13 +9,11 @@ describe('Environment & Security Configuration', () => {
     process.env = { ...originalEnv };
   });
 
-  it('normalizes trailing slashes and includes production Vercel URL in CORS origins', () => {
-    expect(parseCorsOrigins('https://mnndtfrontend.vercel.app/')).toEqual([
-      PRODUCTION_FRONTEND_URL,
-    ]);
+  it('normalizes trailing slashes and includes production URLs in CORS origins', () => {
+    expect(parseCorsOrigins('https://www.mallandt.com/')).toEqual(PRODUCTION_FRONTEND_URLS);
     expect(parseCorsOrigins('http://localhost:4200/')).toEqual([
       'http://localhost:4200',
-      PRODUCTION_FRONTEND_URL,
+      ...PRODUCTION_FRONTEND_URLS,
     ]);
   });
 

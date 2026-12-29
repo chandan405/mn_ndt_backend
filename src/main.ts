@@ -20,6 +20,8 @@ async function bootstrap(): Promise<void> {
   const apiPrefix = configService.get<string>('app.apiPrefix', 'api');
   const apiVersion = configService.get<string>('app.apiVersion', '1');
   const corsOrigins = configService.get<string[]>('app.corsOrigins', [
+    'https://www.mallandt.com',
+    'https://mallandt.com',
     'https://mnndtfrontend.vercel.app',
     'http://localhost:4200',
   ]);

@@ -17,6 +17,7 @@ import {
 import { EmailService } from '../../integrations/email/email.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { NotificationsService } from '../notifications/notifications.module';
+import { generateTrainingCertificatePdf } from './certificate-pdf.util';
 import { TrainingService } from './training.service';
 
 jest.mock('./certificate-pdf.util', () => ({
@@ -45,7 +46,12 @@ describe('TrainingService', () => {
       findById: jest.fn(),
       updateMany: jest.fn().mockResolvedValue({ modifiedCount: 0 }),
     };
-    userModel = { findOne: jest.fn(), create: jest.fn() };
+    userModel = {
+      findOne: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue(null) }),
+      }),
+      create: jest.fn(),
+    };
     roleModel = { findOne: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -279,6 +285,7 @@ describe('TrainingService', () => {
           email: 'test.trainee@example.com',
           phone: '+91 9777854338',
           password: 'Trainee@2026!Pass',
+          profilePhotoUrl: 'https://cdn.example.com/trainee-photo.jpg',
         },
         {
           userId: new Types.ObjectId().toString(),
@@ -315,6 +322,7 @@ describe('TrainingService', () => {
         email: 'test.trainee@example.com',
         phone: '+91 9777854338',
         password: 'Trainee@2026!Pass',
+        profilePhotoUrl: 'https://cdn.example.com/trainee-photo.jpg',
       },
       {
         userId: new Types.ObjectId().toString(),
@@ -330,5 +338,61 @@ describe('TrainingService', () => {
     expect(created['email']).toBe('test.trainee@example.com');
     expect(created['passwordHash']).toBeUndefined();
     expect(registrationModel.updateMany).toHaveBeenCalled();
+  });
+
+  it('passes trainee photo and exam/eye assessment data into certificate PDF generator', async () => {
+    const regId = new Types.ObjectId();
+    registrationModel.findById.mockReturnValue({
+      populate: jest.fn().mockReturnValue({
+        populate: jest.fn().mockReturnValue({
+          lean: jest.fn().mockResolvedValue({
+            _id: regId,
+            registrationNumber: 'MNDT-TRN-2026-0099',
+            candidateName: 'Suryakanta Malla',
+            candidatePhotoUrl: 'https://cdn.example.com/photo.jpg',
+            status: TrainingRegistrationStatus.COMPLETED,
+            certificateIssued: true,
+            certificateNumber: 'MNDT-CERT-2026-0099',
+            trainingHours: 40,
+            generalMarksObtained: 36,
+            generalTotalMarks: 40,
+            specificMarksObtained: 18,
+            specificTotalMarks: 20,
+            practicalMarksObtained: 91,
+            practicalTotalMarks: 100,
+            nearVision: 'J1 at 12 inch',
+            colorVision: 'Normal',
+            shadesOfGray: 'Normal',
+            courseId: {
+              code: 'MT-L2',
+              title: 'Magnetic Particle Testing',
+              level: 'Level II',
+              durationDays: 5,
+            },
+            batchId: { batchCode: 'MT-B1', locationName: 'Kujang, Odisha' },
+          }),
+        }),
+      }),
+    });
+
+    await service.generateCertificateForAdmin(regId.toString(), {
+      userId: new Types.ObjectId().toString(),
+      email: 'superadmin@mallandt.local',
+      firstName: 'System',
+      lastName: 'Admin',
+      roles: ['SUPER_ADMIN'],
+      permissions: ['training.read'],
+      userType: UserType.STAFF,
+    });
+
+    expect(generateTrainingCertificatePdf).toHaveBeenCalledWith(
+      expect.objectContaining({
+        candidatePhotoUrl: 'https://cdn.example.com/photo.jpg',
+        trainingHours: 40,
+        generalMarksObtained: 36,
+        generalTotalMarks: 40,
+        nearVision: 'J1 at 12 inch',
+      }),
+    );
   });
 });

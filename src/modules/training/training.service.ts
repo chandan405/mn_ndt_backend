@@ -37,6 +37,7 @@ import { generateTrainingCertificatePdf } from './certificate-pdf.util';
 import {
   AdminCreateTraineeDto,
   AdminCreateTrainingRegistrationDto,
+  AdminUpdateTraineeDto,
   AdminUpdateTrainingRegistrationDto,
   CompleteTrainingRegistrationDto,
   CreateTrainingBatchDto,
@@ -748,6 +749,67 @@ export class TrainingService {
     if (dto.certificateRemarks !== undefined) {
       registration.certificateRemarks = dto.certificateRemarks.trim() || undefined;
     }
+    if (dto.candidatePhotoUrl !== undefined) {
+      registration.candidatePhotoUrl = dto.candidatePhotoUrl.trim() || undefined;
+    }
+    if (dto.trainingHours !== undefined) registration.trainingHours = dto.trainingHours;
+    if (dto.validTill !== undefined) {
+      registration.validTill = dto.validTill ? new Date(dto.validTill) : undefined;
+    }
+    if (dto.examinerName !== undefined) {
+      registration.examinerName = dto.examinerName.trim() || undefined;
+    }
+    if (dto.examinerDetails !== undefined) {
+      registration.examinerDetails = dto.examinerDetails.trim() || undefined;
+    }
+    if (dto.generalMarksObtained !== undefined) {
+      registration.generalMarksObtained = dto.generalMarksObtained;
+    }
+    if (dto.generalTotalMarks !== undefined) {
+      registration.generalTotalMarks = dto.generalTotalMarks;
+    }
+    if (dto.specificMarksObtained !== undefined) {
+      registration.specificMarksObtained = dto.specificMarksObtained;
+    }
+    if (dto.specificTotalMarks !== undefined) {
+      registration.specificTotalMarks = dto.specificTotalMarks;
+    }
+    if (dto.practicalMarksObtained !== undefined) {
+      registration.practicalMarksObtained = dto.practicalMarksObtained;
+    }
+    if (dto.practicalTotalMarks !== undefined) {
+      registration.practicalTotalMarks = dto.practicalTotalMarks;
+    }
+    if (dto.nearVision !== undefined) registration.nearVision = dto.nearVision.trim() || undefined;
+    if (dto.colorVision !== undefined) {
+      registration.colorVision = dto.colorVision.trim() || undefined;
+    }
+    if (dto.shadesOfGray !== undefined) {
+      registration.shadesOfGray = dto.shadesOfGray.trim() || undefined;
+    }
+    if (dto.eyeExamDate !== undefined) {
+      registration.eyeExamDate = dto.eyeExamDate ? new Date(dto.eyeExamDate) : undefined;
+    }
+
+    if (!registration.candidatePhotoUrl && registration.userId) {
+      const linkedUser = await this.userModel
+        .findOne({ _id: registration.userId, isDeleted: false })
+        .select('profilePhotoUrl')
+        .lean();
+      if (linkedUser?.profilePhotoUrl) {
+        registration.candidatePhotoUrl = linkedUser.profilePhotoUrl;
+      }
+    }
+
+    if (registration.candidatePhotoUrl && registration.userId) {
+      await this.userModel.updateOne(
+        {
+          _id: registration.userId,
+          $or: [{ profilePhotoUrl: { $exists: false } }, { profilePhotoUrl: '' }],
+        },
+        { $set: { profilePhotoUrl: registration.candidatePhotoUrl } },
+      );
+    }
 
     registration.statusHistory.push({
       status: TrainingRegistrationStatus.COMPLETED,
@@ -832,7 +894,7 @@ export class TrainingService {
       this.userModel
         .find(filter)
         .select(
-          'firstName lastName email phone highestQualification companyOrOrganization ndtExperienceYears dateOfBirth address city state status lastLoginAt createdAt',
+          'firstName lastName email phone highestQualification companyOrOrganization ndtExperienceYears dateOfBirth address city state profilePhotoUrl status lastLoginAt createdAt',
         )
         .sort({ createdAt: -1 })
         .skip(skip)
@@ -879,7 +941,7 @@ export class TrainingService {
     const trainee = await this.userModel
       .findOne({ _id: id, userType: UserType.TRAINEE, isDeleted: false })
       .select(
-        'firstName lastName email phone highestQualification companyOrOrganization ndtExperienceYears dateOfBirth address city state status lastLoginAt createdAt',
+        'firstName lastName email phone highestQualification companyOrOrganization ndtExperienceYears dateOfBirth address city state profilePhotoUrl status lastLoginAt createdAt',
       )
       .lean();
     if (!trainee) {
@@ -905,6 +967,10 @@ export class TrainingService {
       actor.roles.includes('SUPER_ADMIN') || actor.roles.includes('ADMIN');
     if (!isAdminOrSuperAdmin) {
       throw new ForbiddenException('Only Admin or Super Admin can create trainee accounts');
+    }
+
+    if (!dto.profilePhotoUrl?.trim()) {
+      throw new BadRequestException('Trainee passport photo is required');
     }
 
     const email = dto.email.trim().toLowerCase();
@@ -936,11 +1002,20 @@ export class TrainingService {
       address: dto.address?.trim(),
       city: dto.city?.trim(),
       state: dto.state?.trim(),
+      profilePhotoUrl: dto.profilePhotoUrl.trim(),
     });
 
     await this.registrationModel.updateMany(
       { email, userId: { $exists: false } },
       { $set: { userId: created._id } },
+    );
+
+    await this.registrationModel.updateMany(
+      {
+        $or: [{ userId: created._id }, { email }],
+        $and: [{ $or: [{ candidatePhotoUrl: { $exists: false } }, { candidatePhotoUrl: '' }] }],
+      },
+      { $set: { candidatePhotoUrl: created.profilePhotoUrl } },
     );
 
     await this.auditLogsService.record({
@@ -967,8 +1042,59 @@ export class TrainingService {
       address: created.address,
       city: created.city,
       state: created.state,
+      profilePhotoUrl: created.profilePhotoUrl,
       createdAt: created.get('createdAt') as Date,
     };
+  }
+
+  async updateAdminTrainee(
+    id: string,
+    dto: AdminUpdateTraineeDto,
+    actor: AuthenticatedUser,
+  ): Promise<Record<string, unknown>> {
+    const isAdminOrSuperAdmin =
+      actor.roles.includes('SUPER_ADMIN') || actor.roles.includes('ADMIN');
+    if (!isAdminOrSuperAdmin) {
+      throw new ForbiddenException('Only Admin or Super Admin can update trainee accounts');
+    }
+
+    const trainee = await this.userModel.findOne({
+      _id: id,
+      userType: UserType.TRAINEE,
+      isDeleted: false,
+    });
+    if (!trainee) {
+      throw new NotFoundException('Trainee profile not found');
+    }
+
+    if (dto.firstName !== undefined) trainee.firstName = dto.firstName.trim();
+    if (dto.lastName !== undefined) trainee.lastName = dto.lastName.trim();
+    if (dto.phone !== undefined) trainee.phone = dto.phone.trim();
+    if (dto.highestQualification !== undefined) {
+      trainee.highestQualification = dto.highestQualification.trim() || undefined;
+    }
+    if (dto.companyOrOrganization !== undefined) {
+      trainee.companyOrOrganization = dto.companyOrOrganization.trim() || undefined;
+    }
+    if (dto.ndtExperienceYears !== undefined) trainee.ndtExperienceYears = dto.ndtExperienceYears;
+    if (dto.city !== undefined) trainee.city = dto.city.trim() || undefined;
+    if (dto.state !== undefined) trainee.state = dto.state.trim() || undefined;
+    if (dto.profilePhotoUrl !== undefined) {
+      trainee.profilePhotoUrl = dto.profilePhotoUrl.trim() || undefined;
+    }
+
+    await trainee.save();
+
+    await this.auditLogsService.record({
+      userId: actor.userId,
+      userEmail: actor.email,
+      action: 'TRAINEE_UPDATED_BY_ADMIN',
+      resource: 'users',
+      resourceId: trainee._id.toString(),
+      changes: { profilePhotoUrl: trainee.profilePhotoUrl },
+    });
+
+    return this.findAdminTraineeById(id);
   }
 
   async generateCertificateForTrainee(
@@ -1034,9 +1160,27 @@ export class TrainingService {
     certificateNumber?: string;
     registrationNumber: string;
     candidateName: string;
+    email?: string;
+    userId?: Types.ObjectId;
     companyOrOrganization?: string;
     completedAt?: Date;
     certificateIssuedAt?: Date;
+    certificateRemarks?: string;
+    candidatePhotoUrl?: string;
+    trainingHours?: number;
+    validTill?: Date;
+    examinerName?: string;
+    examinerDetails?: string;
+    generalMarksObtained?: number;
+    generalTotalMarks?: number;
+    specificMarksObtained?: number;
+    specificTotalMarks?: number;
+    practicalMarksObtained?: number;
+    practicalTotalMarks?: number;
+    nearVision?: string;
+    colorVision?: string;
+    shadesOfGray?: string;
+    eyeExamDate?: Date;
     courseId?:
       | Types.ObjectId
       | {
@@ -1071,6 +1215,19 @@ export class TrainingService {
       });
     }
 
+    let candidatePhotoUrl = reg.candidatePhotoUrl;
+    if (!candidatePhotoUrl && (reg.userId || reg.email)) {
+      const linkedUser = await this.userModel
+        .findOne(
+          reg.userId
+            ? { _id: reg.userId, isDeleted: false }
+            : { email: reg.email?.toLowerCase(), isDeleted: false },
+        )
+        .select('profilePhotoUrl')
+        .lean();
+      candidatePhotoUrl = linkedUser?.profilePhotoUrl;
+    }
+
     const course =
       reg.courseId && typeof reg.courseId === 'object' && 'title' in reg.courseId
         ? reg.courseId
@@ -1085,6 +1242,7 @@ export class TrainingService {
       registrationNumber: reg.registrationNumber,
       candidateName: reg.candidateName,
       companyOrOrganization: reg.companyOrOrganization,
+      candidatePhotoUrl,
       courseCode: course.code ?? 'NDT',
       courseTitle: course.title ?? 'NDT Training Program',
       methodCode: course.methodCode ?? 'NDT',
@@ -1093,12 +1251,27 @@ export class TrainingService {
       durationDays: course.durationDays ?? 10,
       theoryHours: course.theoryHours,
       practicalHours: course.practicalHours,
+      trainingHours: reg.trainingHours,
       batchCode: batch.batchCode ?? 'BATCH',
       locationName: batch.locationName ?? 'Malla NDT Training Center',
       startDate: batch.startDate ? new Date(batch.startDate) : undefined,
       endDate: batch.endDate ? new Date(batch.endDate) : undefined,
       completedAt: reg.completedAt ? new Date(reg.completedAt) : new Date(),
       issuedAt: reg.certificateIssuedAt ? new Date(reg.certificateIssuedAt) : new Date(),
+      validTill: reg.validTill ? new Date(reg.validTill) : undefined,
+      examinerName: reg.examinerName,
+      examinerDetails: reg.examinerDetails,
+      certificateRemarks: reg.certificateRemarks,
+      generalMarksObtained: reg.generalMarksObtained,
+      generalTotalMarks: reg.generalTotalMarks,
+      specificMarksObtained: reg.specificMarksObtained,
+      specificTotalMarks: reg.specificTotalMarks,
+      practicalMarksObtained: reg.practicalMarksObtained,
+      practicalTotalMarks: reg.practicalTotalMarks,
+      nearVision: reg.nearVision,
+      colorVision: reg.colorVision,
+      shadesOfGray: reg.shadesOfGray,
+      eyeExamDate: reg.eyeExamDate ? new Date(reg.eyeExamDate) : undefined,
     });
 
     const safeCert = certificateNumber.replace(/[^A-Za-z0-9-_]/g, '');

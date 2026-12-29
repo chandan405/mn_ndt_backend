@@ -10,7 +10,7 @@ import {
   Min,
   validateSync,
 } from 'class-validator';
-import { parseCorsOrigins, PRODUCTION_FRONTEND_URL } from './app.config';
+import { parseCorsOrigins, PRODUCTION_FRONTEND_URLS } from './app.config';
 import { resolveOrGenerateJwtSecret } from './security.config';
 
 export enum NodeEnvironment {
@@ -44,7 +44,7 @@ export class EnvironmentVariables {
 
   @IsString()
   @IsOptional()
-  CORS_ORIGINS = `http://localhost:4200,${PRODUCTION_FRONTEND_URL}`;
+  CORS_ORIGINS = `http://localhost:4200,${PRODUCTION_FRONTEND_URLS.join(',')}`;
 
   @IsString()
   @IsNotEmpty()

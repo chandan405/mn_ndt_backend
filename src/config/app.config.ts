@@ -1,6 +1,11 @@
 import { registerAs } from '@nestjs/config';
 
-export const PRODUCTION_FRONTEND_URL = 'https://mnndtfrontend.vercel.app';
+export const PRODUCTION_FRONTEND_URL = 'https://www.mallandt.com';
+export const PRODUCTION_FRONTEND_URLS = [
+  'https://www.mallandt.com',
+  'https://mallandt.com',
+  'https://mnndtfrontend.vercel.app',
+];
 export const DEFAULT_LOCAL_ORIGINS = ['http://localhost:4200', 'http://localhost:4000'];
 
 export function normalizeOrigin(origin: string): string {
@@ -12,11 +17,11 @@ export function parseCorsOrigins(rawOrigins?: string): string[] {
 
   if (configured.length === 0) {
     return process.env.NODE_ENV === 'production'
-      ? [PRODUCTION_FRONTEND_URL]
-      : [...DEFAULT_LOCAL_ORIGINS, PRODUCTION_FRONTEND_URL];
+      ? [...PRODUCTION_FRONTEND_URLS]
+      : [...DEFAULT_LOCAL_ORIGINS, ...PRODUCTION_FRONTEND_URLS];
   }
 
-  return Array.from(new Set([...configured, PRODUCTION_FRONTEND_URL]));
+  return Array.from(new Set([...configured, ...PRODUCTION_FRONTEND_URLS]));
 }
 
 export interface AppConfig {
