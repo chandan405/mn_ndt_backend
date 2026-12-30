@@ -417,7 +417,7 @@ export class SeederService {
       serviceTagline: 'NDT INSPECTION | TESTING | TRAINING | ENGINEERING SERVICES',
       establishedYear: 2026,
       aboutSummary:
-        'Malla NDT Pvt. Ltd. is a trusted provider of Non-Destructive Testing (NDT), industrial inspection, mechanical and civil testing, ASNT Level III consultancy, qualified manpower supply, and training services across India. Our experienced professionals deliver reliable inspection solutions to the aerospace, power, oil and gas, marine, steel, fabrication, and infrastructure sectors in compliance with ASNT, AWS, ASTM, IS, and API standards.',
+        'Malla NDT Pvt. Ltd. is a Trusted Provider of Non-Destructive Testing (NDT), Industrial Inspection, Mechanical and Civil Testing, Level 3 Consultancy, Qualified Manpower Supply, and Training Services Across India. Our Experienced Professionals Deliver Reliable Inspection Solutions to the Aerospace, Power, Oil and Gas, Marine, Steel, Fabrication, and Infrastructure Sectors in Compliance With ASNT, ISO, AWS, ASTM, IS, and API Standards.',
       vision:
         "To become one of India's most trusted NDT inspection and training organizations through quality, integrity, and technical excellence.",
       mission: [
@@ -450,7 +450,7 @@ export class SeederService {
         'Ensure timely reporting',
         'Maintain ethical practices',
       ],
-      standardsFollowed: ['ASNT', 'AWS', 'ASTM', 'IS', 'API Standards'],
+      standardsFollowed: ['ASNT', 'ISO', 'AWS', 'ASTM', 'IS', 'API Standards'],
       primaryEmail: 'info.mallandt@gmail.com',
       secondaryEmail: '',
       primaryPhone: '+91 97778 54338',
@@ -500,34 +500,17 @@ export class SeederService {
       type: LocationType.HEAD_OFFICE,
     });
     if (!existingHeadOffice) {
-      await this.locationModel.insertMany([
-        headOfficePayload,
-        {
-          name: 'Branch Office — Gujarat',
-          type: LocationType.BRANCH_OFFICE,
-          addressLine1: 'Juno Kuvo, Old Block No. 2214',
-          addressLine2: 'Shertha',
-          city: 'Shertha',
-          district: 'Gandhinagar',
-          state: 'Gujarat',
-          postalCode: '382423',
-          country: 'India',
-          phones: ['+91 97778 54338'],
-          emails: ['info.mallandt@gmail.com'],
-          isPrimary: false,
-          isActive: true,
-        },
-      ]);
+      await this.locationModel.create(headOfficePayload);
     } else {
       await this.locationModel.updateOne(
         { _id: existingHeadOffice._id },
         { $set: headOfficePayload },
       );
-      await this.locationModel.updateMany(
-        { type: LocationType.BRANCH_OFFICE },
-        { $set: { phones: ['+91 97778 54338'], emails: ['info.mallandt@gmail.com'] } },
-      );
     }
+    await this.locationModel.updateMany(
+      { type: LocationType.BRANCH_OFFICE },
+      { $set: { isActive: false } },
+    );
   }
 
   private async seedNdtServices(): Promise<void> {
@@ -568,12 +551,27 @@ export class SeederService {
     };
     for (const item of SEED_SERVICES) {
       const heroImageUrl = heroImageMap[item.slug] ?? '/assets/images/services/consultancy-tpi.jpg';
-      const { applicableStandards, ...insertFields } = item;
+      const {
+        title,
+        shortDescription,
+        fullDescription,
+        keyOfferings,
+        deliverables,
+        applicableStandards,
+        ...insertFields
+      } = item;
       await this.serviceModel.updateOne(
         { slug: item.slug },
         {
           $setOnInsert: { ...insertFields, heroImageUrl },
-          $set: { applicableStandards },
+          $set: {
+            title,
+            shortDescription,
+            fullDescription,
+            keyOfferings,
+            deliverables,
+            applicableStandards,
+          },
         },
         { upsert: true },
       );
@@ -606,9 +604,13 @@ export class SeederService {
 
   private async seedIndustries(): Promise<void> {
     for (const item of SEED_INDUSTRIES) {
+      const { shortDescription, verifiedCapabilities, ...insertFields } = item;
       await this.industryModel.updateOne(
         { slug: item.slug },
-        { $setOnInsert: item },
+        {
+          $setOnInsert: insertFields,
+          $set: { shortDescription, verifiedCapabilities },
+        },
         { upsert: true },
       );
     }
@@ -623,10 +625,7 @@ export class SeederService {
         { fullName: 'Mr. Suryakanta Malla' },
         {
           $set: {
-            certifications: [
-              'SNT-TC-1A Level II (UT, MT, PT, RT, ECT)',
-              'AWS Inspection Practices',
-            ],
+            certifications: ['ASNT Level II (UT, MT, PT, RT, ECT)'],
           },
         },
       );
@@ -635,9 +634,10 @@ export class SeederService {
 
   private async seedTrainingCoursesAndBatches(): Promise<void> {
     for (const course of SEED_TRAINING_COURSES) {
+      const { authorizationBasis, ...insertFields } = course;
       await this.courseModel.updateOne(
         { code: course.code },
-        { $setOnInsert: course },
+        { $setOnInsert: insertFields, $set: { authorizationBasis } },
         { upsert: true },
       );
     }

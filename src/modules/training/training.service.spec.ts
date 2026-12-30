@@ -177,7 +177,7 @@ describe('TrainingService', () => {
         title: 'Ultrasonic Testing (UT) Level II',
         methodCode: 'UT',
         level: 'Level II',
-        authorizationBasis: 'ASNT SNT-TC-1A',
+        authorizationBasis: 'Malla NDT Structured Training Program',
         durationDays: 10,
       },
       batchId: {

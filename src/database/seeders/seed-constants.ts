@@ -1095,16 +1095,16 @@ export const SEED_SERVICES: Array<{
 }> = [
   {
     slug: 'level-iii-consultancy',
-    title: 'ASNT Level III Consultancy & Technical Support',
+    title: 'Level III Consultancy & Technical Support',
     category: ServiceCategory.CONSULTANCY,
     shortDescription:
-      'Independent NDT Level III consultancy for inspection planning, written practice review, procedure preparation, and technical audits.',
+      'Independent NDT Level III Consultancy for Inspection Planning, Written Practice Review, Procedure Preparation, and Technical Audits.',
     fullDescription:
-      'Led by experienced ASNT Level III engineering leadership, Malla NDT Pvt. Ltd. supports fabricators, EPC contractors, and asset owners with compliant NDT procedure development, technique sheets, personnel qualification guidance, and technical problem resolution.',
+      'Led by Experienced Level III Engineering Leadership, Malla NDT Pvt. Ltd. Supports Fabricators, EPC Contractors, and Asset Owners With Compliant NDT Procedure Development, Technique Sheets, Personnel Qualification Guidance, and Technical Audits.',
     keyOfferings: [
-      'ASNT Level III Consultancy',
+      'Level III Consultancy',
       'NDT Procedure & Technique Sheet Preparation',
-      'Written Practice & NDT Certification Support',
+      'Written Practice & Procedure Compliance Support',
       'Inspection & Test Plan (ITP) Review',
       'On-site Technical Support & Defect Evaluation',
     ],
@@ -1113,7 +1113,7 @@ export const SEED_SERVICES: Array<{
       'Method-specific Technique Sheets',
       'Audit & Compliance Readiness Reports',
     ],
-    applicableStandards: ['ASNT SNT-TC-1A', 'AWS', 'ASTM', 'API Standards'],
+    applicableStandards: ['ASNT', 'ISO', 'ASTM', 'API Standards'],
     displayOrder: 1,
   },
   {
@@ -1121,9 +1121,9 @@ export const SEED_SERVICES: Array<{
     title: 'Third Party Inspection (TPI)',
     category: ServiceCategory.THIRD_PARTY_INSPECTION,
     shortDescription:
-      'Unbiased third-party quality surveillance and inspection for fabrication, manufacturing, welding, and pressure equipment.',
+      'Unbiased Third-Party Quality Surveillance and Inspection for Fabrication, Manufacturing, Welding, and Pressure Equipment.',
     fullDescription:
-      'Malla NDT Pvt. Ltd. conducts independent Third Party Inspection across vendor shops and project sites to verify material traceability, welding quality, NDT execution, dimensional accuracy, and final release documentation.',
+      'Malla NDT Pvt. Ltd. Conducts Independent Third Party Inspection Across Fabrication Facilities and Project Sites to Verify Material Traceability, Welding Quality, NDT Execution, Dimensional Accuracy, and Final Release Documentation.',
     keyOfferings: [
       'Fabrication Shop & Site Inspection',
       'Manufacturing Quality Surveillance',
@@ -1136,29 +1136,29 @@ export const SEED_SERVICES: Array<{
       'Witnessed Test & Dimensional Verification Dossiers',
       'Inspection Release Notes (IRN)',
     ],
-    applicableStandards: ['ASME', 'AWS', 'ASTM', 'IS', 'API Standards'],
+    applicableStandards: ['ASME', 'ISO', 'ASTM', 'IS', 'API Standards'],
     displayOrder: 2,
   },
   {
     slug: 'man-power-supply',
-    title: 'Man Power Supply (Qualified and Trained Professionals)',
+    title: 'Manpower Supply (Qualified and Certified Professionals)',
     category: ServiceCategory.MANPOWER_SUPPLY,
     shortDescription:
-      'Deployment of qualified and trained NDT engineers, Level II technicians, and QA/QC inspectors across industrial project sites.',
+      'Deployment of Qualified and Certified NDT Engineers, Level II Technicians, and QA/QC Inspectors Across Industrial Project Sites.',
     fullDescription:
-      'Malla NDT Pvt. Ltd. supplies qualified, experienced, and trained NDT & inspection professionals tailored to shutdowns, fabrication yards, power plants, refineries, and infrastructure projects across India.',
+      'Malla NDT Pvt. Ltd. Supplies Qualified, Experienced, and Certified NDT & Inspection Professionals Tailored to Shutdowns, Fabrication Yards, Power Plants, Refineries, and Infrastructure Projects Across India.',
     keyOfferings: [
-      'Qualified ASNT Level II & Level III NDT Professionals',
-      'Trained Ultrasonic, Magnetic Particle, Penetrant & Radiographic Technicians',
-      'Welding & Fabrication QA/QC Inspection Engineers',
+      'Qualified & Certified ASNT Level II & Level III NDT Professionals',
+      'Certified Ultrasonic, Magnetic Particle, Penetrant & Radiographic Technicians',
+      'Fabrication & Manufacturing QA/QC Inspection Engineers',
       'Short-Term Shutdown & Long-Term Site Manpower Deployment',
     ],
     deliverables: [
       'Verified Qualification & Experience Dossiers',
       'Daily Inspection Execution & Progress Reports',
-      'AWS, ASME, ASTM & API Compliant Field Documentation',
+      'ASME, ISO, ASTM & API Compliant Field Documentation',
     ],
-    applicableStandards: ['ASNT SNT-TC-1A', 'AWS', 'ASTM', 'API Standards'],
+    applicableStandards: ['ASNT', 'ISO', 'ASTM', 'API Standards'],
     displayOrder: 3,
   },
   {
@@ -1166,9 +1166,9 @@ export const SEED_SERVICES: Array<{
     title: 'Other Specialized Inspection & Engineering Services',
     category: ServiceCategory.OTHER,
     shortDescription:
-      'Custom NDT testing, vendor audits, technical manpower support, and project-specific engineering evaluations.',
+      'Custom NDT Testing, Quality Audits, Technical Manpower Support, and Project-Specific Engineering Evaluations.',
     fullDescription:
-      'For bespoke industrial testing requirements beyond standard NDT methods, Malla NDT Pvt. Ltd. configures project-specific inspection protocols, technical engineering support, and specialized field mobilization.',
+      'For Bespoke Industrial Testing Requirements Beyond Standard NDT Methods, Malla NDT Pvt. Ltd. Configures Project-Specific Inspection Protocols, Technical Engineering Support, and Specialized Field Mobilization.',
     keyOfferings: [
       'Project-Specific NDT Procedure Development',
       'Custom Multi-Method Testing Packages',
@@ -1176,7 +1176,7 @@ export const SEED_SERVICES: Array<{
       'Technical Engineering Consultation',
     ],
     deliverables: ['Customized Inspection & Test Plans', 'Detailed Technical Evaluation Reports'],
-    applicableStandards: ['ASNT', 'AWS', 'ASTM', 'IS', 'API Standards'],
+    applicableStandards: ['ASNT', 'ISO', 'AWS', 'ASTM', 'IS', 'API Standards'],
     displayOrder: 4,
   },
 ];
@@ -1226,7 +1226,7 @@ export const SEED_INDUSTRIES: Array<{
     verifiedCapabilities: [
       'Conventional NDT (UT, MT, PT, VT)',
       'Radiographic & Eddy Current Inspection',
-      'SNT-TC-1A Level II Training',
+      'NDT Level II Training',
     ],
     displayOrder: 2,
   },
@@ -1429,7 +1429,7 @@ export const SEED_INDUSTRIES: Array<{
     slug: 'third-party-inspection',
     name: 'Third Party Inspection (TPI)',
     shortDescription:
-      'Independent inspection and vendor surveillance across fabrication and manufacturing.',
+      'Independent inspection and fabrication surveillance across fabrication and manufacturing.',
     overview:
       'Impartial stage-wise inspection ensuring manufactured equipment and welded structures satisfy project codes and specifications.',
     inspectionRequirements: [
@@ -1484,7 +1484,7 @@ export const SEED_TEAM: Array<{
     department: 'Operations & Field Inspection',
     category: TeamCategory.LEADERSHIP,
     qualifications: ['B.Tech'],
-    certifications: ['SNT-TC-1A Level II (UT, MT, PT, RT, ECT)', 'AWS Inspection Practices'],
+    certifications: ['ASNT Level II (UT, MT, PT, RT, ECT)'],
     expertise: ['Fabrication', 'Oil and Gas', 'Powerplant', 'Mining', 'NDT inspection'],
     bio: 'Operations Director overseeing pan-India field inspection execution, fabrication quality surveillance, and multi-sector NDT operations.',
     displayOrder: 2,
@@ -1513,8 +1513,7 @@ export const SEED_TRAINING_COURSES = [
     title: 'Ultrasonic Testing (UT) — Level II',
     methodCode: 'UT',
     level: 'Level II',
-    authorizationBasis:
-      'Employer-based / SNT-TC-1A aligned training program (verify authorization scope)',
+    authorizationBasis: 'Structured Classroom & Practical Training Program',
     summary:
       'Comprehensive theoretical and hands-on Ultrasonic Testing Level II training covering calibration, flaw detection, thickness measurement, and weld evaluation.',
     durationDays: 10,
@@ -1545,7 +1544,7 @@ export const SEED_TRAINING_COURSES = [
     title: 'Magnetic Particle Testing (MT) — Level II',
     methodCode: 'MT',
     level: 'Level II',
-    authorizationBasis: 'Employer-based / SNT-TC-1A aligned training program',
+    authorizationBasis: 'Structured Classroom & Practical Training Program',
     summary:
       'Practical and theoretical Level II training for surface and near-surface defect detection in ferromagnetic welds, castings, and shafts.',
     durationDays: 5,
@@ -1572,7 +1571,7 @@ export const SEED_TRAINING_COURSES = [
     title: 'Liquid Penetrant Testing (PT) — Level II',
     methodCode: 'PT',
     level: 'Level II',
-    authorizationBasis: 'Employer-based / SNT-TC-1A aligned training program',
+    authorizationBasis: 'Structured Classroom & Practical Training Program',
     summary:
       'Level II training on visible and fluorescent penetrant methods for open surface discontinuities in metallic and non-metallic parts.',
     durationDays: 4,
@@ -1599,7 +1598,7 @@ export const SEED_TRAINING_COURSES = [
     title: 'Radiographic Testing (RT) — Level II',
     methodCode: 'RT',
     level: 'Level II',
-    authorizationBasis: 'Employer-based / SNT-TC-1A aligned training program',
+    authorizationBasis: 'Structured Classroom & Practical Training Program',
     summary:
       'Level II Radiographic Testing training covering radiation physics, exposure calculations, IQI sensitivity, safety principles, and weld film interpretation.',
     durationDays: 10,
@@ -1626,7 +1625,7 @@ export const SEED_TRAINING_COURSES = [
     title: 'Eddy Current Testing (ECT) — Level II',
     methodCode: 'ECT',
     level: 'Level II',
-    authorizationBasis: 'Employer-based / SNT-TC-1A aligned training program',
+    authorizationBasis: 'Structured Classroom & Practical Training Program',
     summary:
       'Level II electromagnetic inspection training covering impedance plane analysis, surface crack detection, and heat exchanger tube testing fundamentals.',
     durationDays: 8,

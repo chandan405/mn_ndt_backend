@@ -1247,7 +1247,8 @@ export class TrainingService {
       courseTitle: course.title ?? 'NDT Training Program',
       methodCode: course.methodCode ?? 'NDT',
       level: course.level ?? 'Level II',
-      authorizationBasis: course.authorizationBasis ?? 'ASNT SNT-TC-1A / Written Practice Guidance',
+      authorizationBasis:
+        course.authorizationBasis ?? 'Malla NDT Structured Training & Assessment Program',
       durationDays: course.durationDays ?? 10,
       theoryHours: course.theoryHours,
       practicalHours: course.practicalHours,
