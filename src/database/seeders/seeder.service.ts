@@ -417,7 +417,7 @@ export class SeederService {
       serviceTagline: 'NDT INSPECTION | TESTING | TRAINING | ENGINEERING SERVICES',
       establishedYear: 2026,
       aboutSummary:
-        'Malla NDT Pvt. Ltd. is a Trusted Provider of Non-Destructive Testing (NDT), Industrial Inspection, Mechanical and Civil Testing, Level 3 Consultancy, Qualified Manpower Supply, and Training Services Across India. Our Experienced Professionals Deliver Reliable Inspection Solutions to the Aerospace, Power, Oil and Gas, Marine, Steel, Fabrication, and Infrastructure Sectors in Compliance With ASNT, ISO, AWS, ASTM, IS, and API Standards.',
+        'Malla NDT Pvt. Ltd. is a Trusted Provider of Non-Destructive Testing (NDT), Industrial Inspection, Mechanical and Civil Testing, Level III Consultancy, Qualified Manpower Supply, and Training Services Across India. Our Experienced Professionals Deliver Reliable Inspection Solutions to the Aerospace, Power, Oil and Gas, Marine, Steel, Fabrication, and Infrastructure Sectors in Compliance With ASNT, ISO, AWS, ASTM, IS, and API Standards.',
       vision:
         "To become one of India's most trusted NDT inspection and training organizations through quality, integrity, and technical excellence.",
       mission: [
