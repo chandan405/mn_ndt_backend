@@ -398,7 +398,7 @@ function renderSecondPage(
     .font('Helvetica-Bold')
     .fontSize(8.8)
     .text(
-      'Phone: +91 97778 54338   •   Email: info.mallandt@gmail.com   •   Website: www.mallandt.com',
+      'Phone: +91 97778 54338 / +91 63705 41423   •   Email: info.mallandt@gmail.com   •   Website: www.mallandt.com',
       72,
       inquiryY + 98,
       { width: pageWidth - 144 },
