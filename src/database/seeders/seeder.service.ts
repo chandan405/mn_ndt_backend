@@ -484,7 +484,7 @@ export class SeederService {
     const headOfficePayload = {
       name: 'Head Office — Odisha',
       type: LocationType.HEAD_OFFICE,
-      addressLine1: 'Plot no-179 Samagola, Kujang',
+      addressLine1: 'Samagola',
       city: 'Kujang',
       district: 'Jagatsinghapur',
       state: 'Odisha',

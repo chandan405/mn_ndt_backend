@@ -385,7 +385,7 @@ function renderSecondPage(
     .font('Helvetica')
     .fontSize(8.8)
     .text(
-      'Plot no-179 Samagola, Kujang, Kujang, Jagatsinghapur- 754141, Odisha, India',
+      'Samagola, Kujang, Jagatsinghapur- 754141, Odisha, India',
       72,
       inquiryY + 67,
       {
